@@ -20,7 +20,6 @@ struct ContentView: View {
     @EnvironmentObject private var store: AccountStore
     @ObservedObject private var webViewManager = WebViewManager.shared
     @State private var showAddAccount = false
-    @State private var path: [UUID] = []
     @State private var currentWebView: WKWebView?
     @State private var currentAccountID: UUID?
     @State private var showDownloadShare = false
@@ -38,11 +37,24 @@ struct ContentView: View {
     @State private var watchRotation = 0
 
     var body: some View {
-        NavigationStack(path: $path) {
-            DashboardView(onAddAccount: { showAddAccount = true })
-                .navigationDestination(for: UUID.self) { id in
+        // State-driven root, NOT a NavigationStack path. Switching
+        // accounts used to replace the single path element in place
+        // ([old] -> [new], same depth); SwiftUI swallowed that more
+        // often than not — the switcher sheet closed and the old
+        // account stayed on screen. Now store.selection directly
+        // picks the root screen, so a switch is a plain re-render
+        // that cannot be lost in a navigation transition. Each
+        // screen keeps its own NavigationStack for its toolbar.
+        Group {
+            if case let .account(id) = store.selection {
+                NavigationStack {
                     accountDestination(id: id)
                 }
+            } else {
+                NavigationStack {
+                    DashboardView(onAddAccount: { showAddAccount = true })
+                }
+            }
         }
         .background {
             // Behind the (opaque) dashboard / account page: real size
@@ -66,7 +78,7 @@ struct ContentView: View {
             refreshWatchedAccounts()
         }
         .onChange(of: store.accounts) { _, _ in scheduleWatchedRefresh() }
-        .onChange(of: path) { _, _ in scheduleWatchedRefresh() }
+        .onChange(of: store.selection) { _, _ in scheduleWatchedRefresh() }
         .task(id: scenePhase) {
             // Native watcher tick: JS timers in a hidden WKWebView can
             // be throttled, so scan + drain from here every 5s, and
@@ -81,7 +93,7 @@ struct ContentView: View {
                     watchRotation += 1
                     refreshWatchedAccounts()
                 }
-                let onScreenID = path.last
+                let onScreenID = currentAccountID
                 for account in store.accounts where account.autoApprove {
                     WebViewManager.shared.scanAutoApprove(
                         accountID: account.id, hidden: account.id != onScreenID)
@@ -99,18 +111,6 @@ struct ContentView: View {
         }
         .onChange(of: store.selection) { _, newSelection in
             applySelection(newSelection)
-        }
-        .onChange(of: path) { _, newPath in
-            // The system changed the path (back button / edge swipe):
-            // bring the store along. Selection-driven changes already
-            // match, so these guards make them no-ops.
-            if newPath.isEmpty {
-                if store.selection != nil, store.selection != .dashboard {
-                    store.selectDashboard()
-                }
-            } else if let id = newPath.last, store.selection != .account(id) {
-                store.selectAccount(id: id)
-            }
         }
         .sheet(isPresented: $showAddAccount) {
             AddAccountView()
@@ -252,7 +252,7 @@ struct ContentView: View {
             batch.append(on[(start + i) % on.count])
         }
         var mounted: [UUID: WKWebView] = [:]
-        for account in batch where account.id != path.last {
+        for account in batch where account.id != currentAccountID {
             mounted[account.id] = WebViewManager.shared.webView(for: account)
         }
         watchedWebViews = mounted
@@ -311,9 +311,7 @@ struct ContentView: View {
             if let previous = currentAccountID {
                 WebViewManager.shared.saveCookies(for: previous, into: store)
             }
-            if !path.isEmpty {
-                path = []
-            }
+            currentAccountID = nil
             return
         }
         if let previous = currentAccountID, previous != id {
@@ -329,9 +327,6 @@ struct ContentView: View {
             currentWebView = WebViewManager.shared.webView(for: account)
         }
         store.recordOpened(id: id)
-        if path != [id] {
-            path = [id]
-        }
     }
 }
 
@@ -349,12 +344,6 @@ struct AccountScreenView: View {
     @EnvironmentObject private var store: AccountStore
     @ObservedObject private var quota = QuotaService.shared
     @State private var showSwitcher = false
-    /// Selection picked in the switcher sheet, applied only after the
-    /// sheet has fully dismissed. Changing the navigation path while
-    /// the sheet (presented from this destination) is still dismissing
-    /// gets swallowed by SwiftUI: the sheet closed but the account
-    /// never switched.
-    @State private var pendingSelection: SidebarSelection?
     @State private var showAutoApproveConfirmation = false
 
     private var autoApproveOn: Bool {
@@ -377,6 +366,17 @@ struct AccountScreenView: View {
             .navigationTitle(account.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button {
+                        store.selectDashboard()
+                    } label: {
+                        HStack(spacing: 2) {
+                            Image(systemName: "chevron.backward")
+                                .font(.body.weight(.semibold))
+                            Text("Muse Switcher")
+                        }
+                    }
+                }
                 ToolbarItem(placement: .principal) {
                     switcherPill
                 }
@@ -431,20 +431,20 @@ struct AccountScreenView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showSwitcher, onDismiss: {
-                guard let pending = pendingSelection else { return }
-                pendingSelection = nil
-                switch pending {
-                case .dashboard:
-                    store.selectDashboard()
-                case .account(let id):
-                    if id != account.id {
-                        store.selectAccount(id: id)
-                    }
-                }
-            }) {
+            .sheet(isPresented: $showSwitcher) {
+                // Apply the pick immediately: the root screen is
+                // driven by store.selection, so switching swaps this
+                // whole screen (and its sheet) for the other account
+                // in one re-render — nothing waits on dismissal.
                 AccountSwitcherView(currentAccountID: account.id) { selection in
-                    pendingSelection = selection
+                    switch selection {
+                    case .dashboard:
+                        store.selectDashboard()
+                    case .account(let id):
+                        if id != account.id {
+                            store.selectAccount(id: id)
+                        }
+                    }
                 }
             }
             .confirmationDialog(L("Auto-approve for \(account.name)?", "", "为 \(account.name) 开启自动批准？"), isPresented: $showAutoApproveConfirmation, titleVisibility: .visible) {
@@ -558,8 +558,8 @@ struct PopupWebView: View {
 /// never spins up web views for accounts that are not already live.
 struct AccountSwitcherView: View {
     let currentAccountID: UUID
-    /// Reports the picked destination; the presenter applies it in the
-    /// sheet's onDismiss (see pendingSelection in AccountScreenView).
+    /// Reports the picked destination; the presenter applies it
+    /// immediately (root screen follows store.selection).
     var onSelect: (SidebarSelection) -> Void = { _ in }
 
     @EnvironmentObject private var store: AccountStore

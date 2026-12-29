@@ -24,4 +24,4 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ios-2.1.1-bugfix dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 全面修复" --notes "修复：点输入框键盘跳动、账号切换面板点选没反应；全面排查修复登录域名子串匹配（钓鱼域名可留在App内）、群聊中断后消息永久卡住、JS求值无超时卡死、登录弹窗关闭后页面残留、后台回来白屏无恢复、5xx重试误刷新、cookie镜像旧读覆盖、额度百分比极端值崩溃、横幅重叠、代理改用户名配旧密码、导入多账号逐个拉起页面等。含简体中文补全与启动屏修复。未签名 IPA，自签安装，覆盖旧版登录态保留。" || gh release upload ios-2.1.1-bugfix dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release create ios-2.1.1-bugfix2 dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 修复2：键盘/切换/缩放" --notes "修复：禁止页面缩放（双指/双击/点输入框自动放大全部锁死，键盘跳动主因）；账号切换改状态直驱，不再靠导航路径替换，点选立即切换。含上一版全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-bugfix2 dist/* --clobber --repo "$GITHUB_REPOSITORY"

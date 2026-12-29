@@ -29,6 +29,43 @@ final class WebViewManager: ObservableObject {
     static let museURL = URL(string: "https://muse.ai")!
     static let desktopUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15"
 
+
+    /// Page zoom is locked OFF, by user request and because it was the
+    /// real cause of the "keyboard jump": iOS auto-zooms ~2x when a
+    /// focused input's font is under 16px, so tapping the composer
+    /// magnified the whole desktop page and shoved it around, and
+    /// pinch/double-tap could leave it zoomed. Three layers, because
+    /// each alone leaks: viewport meta (user-scalable=no stops the
+    /// input-focus auto-zoom), scroll-view zoom scales pinned to 1
+    /// (stops pinch), and the pinch/double-tap recognizers disabled.
+    /// contentInsetAdjustmentBehavior .never also stops UIKit from
+    /// re-insetting the scroll view for the keyboard/safe area behind
+    /// SwiftUI's back — the page handles its own layout.
+    static let viewportLockScript = """
+    (function(){function fix(){var m=document.querySelector('meta[name="viewport"]');
+    if(!m){m=document.createElement('meta');m.name='viewport';
+    (document.head||document.documentElement).appendChild(m);}
+    var c='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+    if(m.getAttribute('content')!==c)m.setAttribute('content',c);}
+    fix();document.addEventListener('DOMContentLoaded',fix);
+    if(document.head){new MutationObserver(fix).observe(document.head,{childList:true});}})();
+    """
+
+    static func lockZoom(_ webView: WKWebView) {
+        let scroll = webView.scrollView
+        scroll.minimumZoomScale = 1
+        scroll.maximumZoomScale = 1
+        if scroll.zoomScale != 1 { scroll.setZoomScale(1, animated: false) }
+        scroll.pinchGestureRecognizer?.isEnabled = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        for recognizer in scroll.gestureRecognizers ?? [] {
+            if let tap = recognizer as? UITapGestureRecognizer,
+               tap.numberOfTapsRequired == 2 {
+                tap.isEnabled = false
+            }
+        }
+    }
+
     private var webViews: [UUID: WKWebView] = [:]
     /// Last chat URL seen on screen per account, handed to the
     /// hidden watcher so a page sitting on the muse.ai root (no
@@ -293,6 +330,7 @@ final class WebViewManager: ObservableObject {
     /// Either way the first load happens only after seeding completes.
     func webView(for account: MuseAccount) -> WKWebView {
         if let existing = webViews[account.id] {
+            Self.lockZoom(existing)
             return existing
         }
         let config = WKWebViewConfiguration()
@@ -312,6 +350,11 @@ final class WebViewManager: ObservableObject {
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         config.allowsInlineMediaPlayback = true
         config.userContentController.addUserScript(WKUserScript(
+            source: Self.viewportLockScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        config.userContentController.addUserScript(WKUserScript(
             source: QuotaService.userScriptSource,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false
@@ -328,6 +371,7 @@ final class WebViewManager: ObservableObject {
         ))
 
         let webView = WKWebView(frame: .zero, configuration: config)
+        Self.lockZoom(webView)
         webView.customUserAgent = Self.desktopUserAgent
         webView.navigationDelegate = navigationHandler
         webView.uiDelegate = navigationHandler
@@ -907,6 +951,8 @@ final class WebViewNavigationHandler: NSObject, WKNavigationDelegate, WKUIDelega
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        WebViewManager.lockZoom(webView)
+        webView.evaluateJavaScript(WebViewManager.viewportLockScript, completionHandler: nil)
         Task { @MainActor in
             WebViewManager.shared.navigationDidFinish(webView)
         }
@@ -1078,7 +1124,13 @@ final class WebViewNavigationHandler: NSObject, WKNavigationDelegate, WKUIDelega
     private func makePopup(from opener: WKWebView, configuration: WKWebViewConfiguration) -> WKWebView {
         configuration.websiteDataStore = opener.configuration.websiteDataStore
         configuration.defaultWebpagePreferences.preferredContentMode = .desktop
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: WebViewManager.viewportLockScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
         let popup = WKWebView(frame: .zero, configuration: configuration)
+        WebViewManager.lockZoom(popup)
         popup.customUserAgent = opener.customUserAgent
         popup.navigationDelegate = self
         popup.uiDelegate = self
