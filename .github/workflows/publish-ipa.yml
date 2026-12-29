@@ -19,6 +19,8 @@ jobs:
           xcodebuild -project ios/MuseSwitcher.xcodeproj -scheme MuseSwitcher -destination 'generic/platform=iOS' -configuration Release -derivedDataPath build build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           APP="build/Build/Products/Release-iphoneos/MuseSwitcher.app"
           /usr/libexec/PlistBuddy -c 'Print :UILaunchScreen' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleLocalizations' "$APP/Info.plist"
+          ls "$APP/zh-Hans.lproj/InfoPlist.strings" "$APP/en.lproj/InfoPlist.strings"
           rm -rf "$APP/_CodeSignature" "$APP/embedded.mobileprovision" Payload dist
           mkdir -p Payload dist
           cp -R "$APP" Payload/
@@ -28,4 +30,4 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ios-2.1.1-notify-icon dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 本地通知 + 官方图标" --notes "新增本地通知：App 打开或刚切后台时，回复完成、批准卡出现弹 iOS 通知（首页可关；非服务器推送，iOS 挂起后不弹）。App 图标换成 Muse 官方图标。含流畅度优化、放大修复、账号切换、全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-notify-icon dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release create ios-2.1.1-notify-summary-zh dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 通知摘要 + 上传菜单汉化" --notes "本地通知带内容摘要：回复完成显示回复开头，批准卡显示卡片内容。加号上传菜单汉化：新增 zh-Hans 本地化，Photo Library / Take Photo or Video / Choose Files 跟随系统中文。含官方图标、流畅度优化、放大修复、账号切换、全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-notify-summary-zh dist/* --clobber --repo "$GITHUB_REPOSITORY"
