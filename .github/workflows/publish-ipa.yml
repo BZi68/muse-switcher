@@ -1,0 +1,27 @@
+name: Publish iOS IPA release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || sudo xcode-select -p
+      - name: Build unsigned IPA
+        run: |
+          xcodebuild -project ios/MuseSwitcher.xcodeproj -scheme MuseSwitcher -destination 'generic/platform=iOS' -configuration Release -derivedDataPath build build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          APP="build/Build/Products/Release-iphoneos/MuseSwitcher.app"
+          /usr/libexec/PlistBuddy -c 'Print :UILaunchScreen' "$APP/Info.plist"
+          rm -rf "$APP/_CodeSignature" "$APP/embedded.mobileprovision" Payload dist
+          mkdir -p Payload dist
+          cp -R "$APP" Payload/
+          IPA="MuseSwitcher-2.1.1-unsigned.ipa"
+          ditto -c -k --sequesterRsrc --keepParent Payload "dist/$IPA"
+          (cd dist && shasum -a 256 "$IPA" > "$IPA.sha256" && ls -la)
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload ios-2.1.1-launchscreen-fix dist/* --clobber --repo "$GITHUB_REPOSITORY"
