@@ -362,7 +362,12 @@ struct AccountScreenView: View {
             // the desktop page relayouts at the smaller height AND gets
             // scrolled — the double adjustment made the page jump and
             // stutter every time the composer was tapped.
-            .ignoresSafeArea(.keyboard, edges: .bottom)
+            // Container bottom too: stopping at the home-indicator safe
+            // area left a pure-black strip below the page's dark tab
+            // bar. The web view now fills to the physical bottom edge
+            // and the page background runs under the home indicator.
+            .ignoresSafeArea([.container, .keyboard], edges: .bottom)
+            .background(Color(uiColor: MuseWebView.pageBackground))
             .navigationTitle(account.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -536,7 +541,8 @@ struct PopupWebView: View {
     var body: some View {
         NavigationStack {
             MuseWebView(webView: popup)
-                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .ignoresSafeArea([.container, .keyboard], edges: .bottom)
+                .background(Color(uiColor: MuseWebView.pageBackground))
                 .navigationTitle(webViewManager.popupHost ?? tr("Sign in"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
