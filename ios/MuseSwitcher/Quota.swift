@@ -121,6 +121,7 @@ final class QuotaService: ObservableObject {
     }
 
     private func performRefresh(accountID: UUID, webView: WKWebView) async {
+        let refreshStartedAt = Date()
         // Same trigger as desktop AppController.probeAccountView, minus the
         // identity refresh this port does not carry.
         let triggerJs = """
@@ -154,7 +155,14 @@ final class QuotaService: ObservableObject {
               let snapshot = result.snapshot else {
             return // keep whatever we had; never publish a guess
         }
-        lastSuccessfulReadAt[accountID] = Date()
+        // Only a detail stamped during this refresh counts as a
+        // successful read for the 30-second throttle. Reading back a
+        // stale in-page/localStorage detail (backend call failed or
+        // never ran) used to arm the throttle anyway, so the quota
+        // stayed old for another 30s even though nothing was fetched.
+        if snapshot.checkedAt >= refreshStartedAt.addingTimeInterval(-5) {
+            lastSuccessfulReadAt[accountID] = Date()
+        }
         // Never let an older in-page/localStorage detail overwrite a newer
         // snapshot we already hold.
         if let existing = snapshots[accountID], existing.checkedAt > snapshot.checkedAt {
@@ -358,7 +366,13 @@ final class QuotaService: ObservableObject {
 
         const inspectText = (txt) => {
           if (typeof txt !== 'string' || txt.length < 2 || txt.length > 600000) return;
-          if (!/percent_used|percentUsed|quota_status|quotaStatus|usage_row_value_label|usageRowValueLabel|topup_balance|topupBalance|remaining_credits|credit_balance|out_of_credits|UNLIMITED|email|credits|allowance|balance|usage|tokens|billing|subscription|displayName|display_name/i.test(txt)) return;
+          // Only payloads that can actually carry a mappable quota
+          // object: mapMuseSub needs percentUsed/percent_used,
+          // quotaStatus/quota_status, a topup field, a usage-row
+          // label, or state UNLIMITED. The old keyword list also
+          // matched email/usage/tokens/balance, so most chat JSON
+          // got fully parsed on the page's main thread for nothing.
+          if (!/percent_used|percentUsed|quota_status|quotaStatus|usage_row_value_label|usageRowValueLabel|topup_balance|topupBalance|topup_total|topupTotal|remaining_credits|UNLIMITED/.test(txt)) return;
           try { inspectNode(JSON.parse(txt), 0, false); return; } catch (_) {}
           const lines = txt.split('\n');
           for (let i = 0; i < lines.length && i < 400; i++) {
@@ -538,7 +552,14 @@ final class QuotaService: ObservableObject {
                       markAuthOk();
                     }
                   }
-                  if (res.status !== 204 && !ct.includes('event-stream') && !ct.includes('ndjson') && !ct.includes('text/x-component') && (ct.includes('json') || ct.includes('text/plain'))) {
+                  // Clone-inspect only bodies that could pass
+                  // inspectText's own 600k cap, and skip telemetry /
+                  // marketing endpoints outright: cloning a multi-MB
+                  // JSON response just to discard it after reading
+                  // was pure main-thread and memory churn per request.
+                  const clen = Number((res.headers && res.headers.get('content-length')) || 0);
+                  const noisyPath = reqPath && (reqPath.startsWith('/api/falco') || reqPath.startsWith('/api/marketing/') || reqPath === '/api/metaconfig/exposure_sessionless');
+                  if (!noisyPath && res.status !== 204 && !(clen > 600000) && !ct.includes('event-stream') && !ct.includes('ndjson') && !ct.includes('text/x-component') && (ct.includes('json') || ct.includes('text/plain'))) {
                     res.clone().text().then(inspectText).catch(() => {});
                   }
                   if (reqUrl.includes('/api/chat') || reqUrl.includes('/api/messages')) {

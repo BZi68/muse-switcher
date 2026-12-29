@@ -24,4 +24,4 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ios-2.1.1-bugfix3 dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 修复3：点输入框放大" --notes "修复：点输入框仍放大。桌面模式下 viewport 被系统忽略，上一版锁缩放没生效；这版原生拦截缩放回弹+输入框字号按缩放比抬高，点输入框不再放大。含账号切换、全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-bugfix3 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release create ios-2.1.1-optimized dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 优化版：流畅度与耗电" --notes "优化：额度脚本不再复制解析每个大响应（页面更流畅省电）；账号/群聊写盘移出主线程（切换不掉帧）；附件先查大小再读（大文件不卡不闪退）；长回复 Markdown 渲染加速；额度读到旧值不再误节流30秒。含放大修复、账号切换、全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-optimized dist/* --clobber --repo "$GITHUB_REPOSITORY"

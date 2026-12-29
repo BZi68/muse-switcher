@@ -807,6 +807,14 @@ struct TeamRoomView: View {
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            // Size first: reading a multi-hundred-MB pick fully into
+            // memory just for stage() to reject it over 20 MB could
+            // freeze or OOM-kill the app.
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+               size > 20 * 1024 * 1024 {
+                showAlert(title: tr("Attach"), text: L("\(url.lastPathComponent) is larger than 20 MB.", "", "\(url.lastPathComponent) 大于 20 MB。"))
+                continue
+            }
             guard let data = try? Data(contentsOf: url) else {
                 showAlert(title: tr("Attach"), text: tr("That file could not be read."))
                 continue

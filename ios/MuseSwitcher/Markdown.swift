@@ -210,6 +210,15 @@ enum Markdown {
         }
 
         while i < chars.count {
+            // Every inline pattern starts with one of these; for any
+            // other character the six regexes below cannot match.
+            // Building `rest` and running them per character made
+            // long replies quadratic and visibly stalled rendering.
+            guard "`![*_~@".contains(chars[i]) else {
+                text.append(chars[i])
+                i += 1
+                continue
+            }
             let rest = String(chars[i...])
 
             if let code = matchPrefix("^`([^`\\n]+)`", rest) {

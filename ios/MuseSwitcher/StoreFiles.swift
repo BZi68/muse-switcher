@@ -45,13 +45,32 @@ enum StoreFiles {
         try? FileManager.default.moveItem(at: url, to: target)
     }
 
+    /// Serial queue for store writes. Encoding happens on the caller;
+    /// the read-validate-rotate-write dance below used to run on the
+    /// main thread on every save (cookie mirror, group mutation),
+    /// which dropped frames while switching accounts with several
+    /// accounts/groups stored. Writes stay strictly ordered, so a
+    /// later save can never be overwritten by an earlier one landing
+    /// late; `flush()` is the barrier for moments that must not lose
+    /// the last save (app backgrounding).
+    private static let writeQueue = DispatchQueue(
+        label: "muse-switcher.store-files", qos: .utility)
+
+    /// Blocks until every queued write has landed.
+    static func flush() {
+        writeQueue.sync {}
+    }
+
     /// Atomic write, keeping the previous file as .bak first. The
     /// previous file only rotates into .bak when it still parses, so
-    /// a corrupt live file never overwrites a good backup.
-    static func write(_ data: Data, to url: URL, validate: (Data) -> Bool) {
-        if let current = try? Data(contentsOf: url), validate(current) {
-            try? current.write(to: backupURL(url), options: .atomic)
+    /// a corrupt live file never overwrites a good backup. Runs on
+    /// the serial write queue, not the caller's thread.
+    static func write(_ data: Data, to url: URL, validate: @escaping (Data) -> Bool) {
+        writeQueue.async {
+            if let current = try? Data(contentsOf: url), validate(current) {
+                try? current.write(to: backupURL(url), options: .atomic)
+            }
+            try? data.write(to: url, options: .atomic)
         }
-        try? data.write(to: url, options: .atomic)
     }
 }

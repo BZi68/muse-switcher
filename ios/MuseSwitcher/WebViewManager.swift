@@ -684,6 +684,10 @@ final class WebViewManager: ObservableObject {
             }
         }
         group.notify(queue: .main) {
+            // The cookie mirror writes are queued off-main now; do not
+            // end the background task (and risk suspension) until the
+            // last one has actually landed on disk.
+            StoreFiles.flush()
             if taskID != .invalid {
                 UIApplication.shared.endBackgroundTask(taskID)
                 taskID = .invalid
