@@ -1,0 +1,11 @@
+/* Simplified Chinese localization. Having a zh-Hans.lproj makes iOS
+   treat the app as localized into Chinese, so system UI that WebKit
+   presents (the file-upload menu: Photo Library / Take Photo or
+   Video / Choose Files) follows the device language instead of
+   falling back to the development region (English). */
+"CFBundleDisplayName" = "Muse Switcher";
+"CFBundleName" = "Muse Switcher";
+"NSPhotoLibraryAddUsageDescription" = "Muse Switcher 会把你在聊天中下载的图片和视频保存到相册。";
+"NSPhotoLibraryUsageDescription" = "Muse Switcher 需要访问相册，让你选择照片和视频发送到聊天中。";
+"NSCameraUsageDescription" = "Muse Switcher 需要使用相机，让你拍摄照片和视频发送到聊天中。";
+"NSMicrophoneUsageDescription" = "Muse Switcher 在你录制视频或语音消息时需要使用麦克风。";
