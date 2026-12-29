@@ -146,14 +146,14 @@ struct GroupChatsView: View {
             titleVisibility: .visible,
             presenting: pendingDeletion
         ) { group in
-            Button("Delete “\(group.name)”", role: .destructive) {
+            Button(L("Delete “\(group.name)”", "", "删除“\(group.name)”"), role: .destructive) {
                 groupStore.deleteGroup(id: group.id)
                 path.removeAll { $0 == group.id }
                 pendingDeletion = nil
             }
             Button(tr("Cancel"), role: .cancel) { pendingDeletion = nil }
         } message: { group in
-            Text("The group and its whole message history (\(group.messages.count) \(group.messages.count == 1 ? "message" : "messages")), shared context and skills are removed from this iPhone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.")
+            Text(L("The group and its whole message history (\(group.messages.count) \(group.messages.count == 1 ? "message" : "messages")), shared context and skills are removed from this iPhone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.", "", "该群组及其全部消息记录（\(group.messages.count) 条）、共享上下文和 Skill 将从这台 iPhone 上移除。账号本身以及 muse.ai 内的聊天不受影响。此操作无法撤销。"))
         }
         .confirmationDialog(tr("Delete this team?"),
             isPresented: Binding(
@@ -163,14 +163,14 @@ struct GroupChatsView: View {
             titleVisibility: .visible,
             presenting: pendingTeamDeletion
         ) { group in
-            Button("Delete \u{201c}\(group.name)\u{201d}", role: .destructive) {
+            Button(L("Delete \u{201c}\(group.name)\u{201d}", "", "删除\u{201c}\(group.name)\u{201d}"), role: .destructive) {
                 groupStore.deleteGroup(id: group.id)
                 path.removeAll { $0 == group.id }
                 pendingTeamDeletion = nil
             }
             Button(tr("Cancel"), role: .cancel) { pendingTeamDeletion = nil }
         } message: { group in
-            Text("The team, its room history (\(group.messages.count) \(group.messages.count == 1 ? "message" : "messages")), profiles, tasks and attachments are removed from this iPhone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.")
+            Text(L("The team, its room history (\(group.messages.count) \(group.messages.count == 1 ? "message" : "messages")), profiles, tasks and attachments are removed from this iPhone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.", "", "该团队及其房间记录（\(group.messages.count) 条消息）、资料、任务和附件将从这台 iPhone 上移除。账号本身以及 muse.ai 内的聊天不受影响。此操作无法撤销。"))
         }
         .confirmationDialog(tr("Start a new topic?"),
             isPresented: Binding(
@@ -190,7 +190,7 @@ struct GroupChatsView: View {
             }
             Button(tr("Cancel"), role: .cancel) { pendingNewTopic = nil }
         } message: { group in
-            Text("“\(group.name)” starts over: its messages here are cleared and every member is re-briefed on the next send. Members, roles and skills stay. Nothing is deleted inside the accounts' own muse.ai chats.")
+            Text(L("“\(group.name)” starts over: its messages here are cleared and every member is re-briefed on the next send. Members, roles and skills stay. Nothing is deleted inside the accounts' own muse.ai chats.", "", "“\(group.name)”将重新开始：这里的消息会被清空，每位成员在下次发送时都会重新收到说明。成员、角色和 Skill 保留。账号自己的 muse.ai 聊天中不会删除任何内容。"))
         }
     }
 
@@ -258,7 +258,7 @@ struct GroupChatsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(section == .teams ? "Team Chat" : "Group Chats")
+        .navigationTitle(section == .teams ? tr("Team Chat") : tr("Group Chats"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color(uiColor: .systemGroupedBackground), for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -275,7 +275,7 @@ struct GroupChatsView: View {
                         editorRequest = GroupEditorRequest(group: nil)
                     }
                 } label: {
-                    Label(section == .teams ? "New team" : "New group",
+                    Label(section == .teams ? tr("New team") : tr("New group"),
                           systemImage: "plus")
                 }
                 .frame(minHeight: 44)
@@ -371,7 +371,7 @@ struct GroupChatsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                        Text("\(openTasks) open \(openTasks == 1 ? "task" : "tasks") · \(team.messages.count) \(team.messages.count == 1 ? "message" : "messages")\(orchestratorName.isEmpty ? "" : " · @\(orchestratorName)")")
+                        Text(L("\(openTasks) open \(openTasks == 1 ? "task" : "tasks") · \(team.messages.count) \(team.messages.count == 1 ? "message" : "messages")\(orchestratorName.isEmpty ? "" : " · @\(orchestratorName)")", "", "\(openTasks) 个待处理任务 · \(team.messages.count) 条消息\(orchestratorName.isEmpty ? "" : " · @\(orchestratorName)")"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -407,7 +407,7 @@ struct GroupChatsView: View {
                 .padding(6)
         }
         .accessibilityLabel(
-            "\(team.name), team room, \(live.count) members, \(openTasks) open tasks, \(team.messages.count) messages\(isRunningThis ? ", running" : "")")
+            L("\(team.name), team room, \(live.count) members, \(openTasks) open tasks, \(team.messages.count) messages\(isRunningThis ? ", running" : "")", "", "\(team.name)，团队房间，\(live.count) 名成员，\(openTasks) 个待处理任务，\(team.messages.count) 条消息\(isRunningThis ? "，运行中" : "")"))
     }
 
     private func teamMenu(_ team: GroupChatGroup, isRunningThis: Bool) -> some View {
@@ -432,7 +432,7 @@ struct GroupChatsView: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Options for \(team.name)")
+        .accessibilityLabel(L("Options for \(team.name)", "", "\(team.name) 的选项"))
     }
 
     /// One round at a time is an engine rule; the list states it up front
@@ -441,8 +441,8 @@ struct GroupChatsView: View {
         let runningName = engine.runningGroupID.flatMap { groupStore.group(id: $0)?.name }
         return HStack(spacing: 10) {
             ProgressView()
-            Text(runningName.map { "“\($0)” is running — keep this screen open. You can read any group meanwhile, but sending waits until this round finishes, and Close is paused so the pages stay alive." }
-                 ?? "A round is running — keep this screen open. You can read any group meanwhile, but sending waits until it finishes.")
+            Text(runningName.map { L("“\($0)” is running — keep this screen open. You can read any group meanwhile, but sending waits until this round finishes, and Close is paused so the pages stay alive.", "", "“\($0)”正在运行 — 请保持此屏幕打开。你可以同时阅读任何群组，但发送需等这一轮结束，且“关闭”已暂停，以保持页面存活。") }
+                 ?? tr("A round is running — keep this screen open. You can read any group meanwhile, but sending waits until it finishes."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -547,7 +547,7 @@ struct GroupChatsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                        Text("\(group.messages.count) \(group.messages.count == 1 ? "message" : "messages")\(enabledSkills > 0 ? " · \(enabledSkills) \(enabledSkills == 1 ? "skill" : "skills") on" : "") · \(group.messages.isEmpty ? "created" : "active") \(AppTheme.relativeText(for: lastActivity(of: group)))")
+                        Text(L("\(group.messages.count) \(group.messages.count == 1 ? "message" : "messages")\(enabledSkills > 0 ? " · \(enabledSkills) \(enabledSkills == 1 ? "skill" : "skills") on" : "") · \(group.messages.isEmpty ? "created" : "active") \(AppTheme.relativeText(for: lastActivity(of: group)))", "", "\(group.messages.count) 条消息\(enabledSkills > 0 ? " · \(enabledSkills) 个 Skill 已启用" : "") · \(group.messages.isEmpty ? "创建于" : "活跃于") \(AppTheme.relativeText(for: lastActivity(of: group)))"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -582,18 +582,18 @@ struct GroupChatsView: View {
             groupMenu(group, isRunningThis: isRunningThis)
                 .padding(6)
         }
-        .accessibilityLabel("\(group.name), \(group.isArchive ? "archived, read-only" : group.workflowMode.label), \(liveMembers.count) members, \(group.messages.count) messages\(isRunningThis ? ", running" : "")")
+        .accessibilityLabel(L("\(group.name), \(group.isArchive ? "archived, read-only" : group.workflowMode.label), \(liveMembers.count) members, \(group.messages.count) messages\(isRunningThis ? ", running" : "")", "", "\(group.name)，\(group.isArchive ? "已归档，只读" : group.workflowMode.label)，\(liveMembers.count) 名成员，\(group.messages.count) 条消息\(isRunningThis ? "，运行中" : "")"))
     }
 
     private func memberLine(live: Int, missing: Int, archive: Bool) -> String {
-        var line = "\(live) \(live == 1 ? "member" : "members")"
+        var line = L("\(live) \(live == 1 ? "member" : "members")", "", "\(live) 名成员")
         if missing > 0 {
             line += archive
-                ? " · \(missing) no longer in the app"
-                : " · \(missing) removed — edit to tidy up"
+                ? L(" · \(missing) no longer in the app", "", " · \(missing) 名已不在应用中")
+                : L(" · \(missing) removed — edit to tidy up", "", " · \(missing) 名已被移除 — 编辑以清理")
         }
         if live == 0, !archive {
-            line = "No members left — edit to add accounts"
+            line = tr("No members left — edit to add accounts")
         }
         return line
     }
@@ -684,7 +684,7 @@ struct GroupChatsView: View {
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Options for \(group.name)")
+        .accessibilityLabel(L("Options for \(group.name)", "", "\(group.name) 的选项"))
     }
 
     /// Desktop's two-choice new topic: messages always go, the shared
@@ -799,14 +799,14 @@ private struct GroupEditorView: View {
             .scrollDismissesKeyboard(.interactively)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(existing == nil ? "New group" : "Edit group")
+            .navigationTitle(existing == nil ? tr("New group") : tr("Edit group"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "Create" : "Save") { save() }
+                    Button(existing == nil ? tr("Create") : tr("Save")) { save() }
                         .disabled(!canSave)
                 }
             }
@@ -824,7 +824,7 @@ private struct GroupEditorView: View {
         }
         .confirmationDialog(tr("Delete this group?"), isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             if let existing {
-                Button("Delete “\(existing.name)”", role: .destructive) {
+                Button(L("Delete “\(existing.name)”", "", "删除“\(existing.name)”"), role: .destructive) {
                     groupStore.deleteGroup(id: existing.id)
                     dismiss()
                 }
@@ -860,7 +860,7 @@ private struct GroupEditorView: View {
             HStack {
                 Text(tr("Members")).font(.headline)
                 Spacer()
-                Text(selectedOrder.isEmpty ? "Pick at least one" : "\(selectedOrder.count) picked")
+                Text(selectedOrder.isEmpty ? tr("Pick at least one") : L("\(selectedOrder.count) picked", "", "已选 \(selectedOrder.count) 名"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -874,7 +874,7 @@ private struct GroupEditorView: View {
             }
             .appCard()
             if missingMemberCount > 0 {
-                Label("\(missingMemberCount) former \(missingMemberCount == 1 ? "member was" : "members were") deleted from the app and will be dropped when you save. Their old messages stay in the thread under their name.",
+                Label(L("\(missingMemberCount) former \(missingMemberCount == 1 ? "member was" : "members were") deleted from the app and will be dropped when you save. Their old messages stay in the thread under their name.", "", "\(missingMemberCount) 名前成员的账号已从应用中删除，保存时将被移除。他们以前的消息仍会保留在对话中，并显示其名称。"),
                       systemImage: "person.crop.circle.badge.exclamationmark")
                     .font(.caption)
                     .foregroundStyle(.orange)
@@ -901,7 +901,7 @@ private struct GroupEditorView: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text(account.email ?? (account.isLoggedIn ? "Logged in" : "Not logged in yet — it will be skipped until it is"))
+                    Text(account.email ?? (account.isLoggedIn ? tr("Logged in") : tr("Not logged in yet — it will be skipped until it is")))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -926,7 +926,7 @@ private struct GroupEditorView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(account.name), \(position.map { "member number \($0 + 1)" } ?? "not a member")")
+        .accessibilityLabel(L("\(account.name), \(position.map { "member number \($0 + 1)" } ?? "not a member")", "", "\(account.name)，\(position.map { "第 \($0 + 1) 名成员" } ?? "非成员")"))
     }
 
     private var orderSection: some View {
@@ -945,7 +945,7 @@ private struct GroupEditorView: View {
                                 .font(.body.weight(.medium))
                                 .lineLimit(1)
                             if mode == .review {
-                                Text(index == 0 ? "drafts" : (index == selectedOrder.count - 1 ? "finalises" : "reviews"))
+                                Text(index == 0 ? tr("drafts") : (index == selectedOrder.count - 1 ? tr("finalises") : tr("reviews")))
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(Color.accentColor)
                                     .padding(.horizontal, 7)
@@ -959,14 +959,14 @@ private struct GroupEditorView: View {
                                 Image(systemName: "chevron.up").frame(width: 32, height: 32)
                             }
                             .disabled(index == 0)
-                            .accessibilityLabel("Move \(account.name) earlier")
+                            .accessibilityLabel(L("Move \(account.name) earlier", "", "将 \(account.name) 前移"))
                             Button {
                                 selectedOrder.swapAt(index, index + 1)
                             } label: {
                                 Image(systemName: "chevron.down").frame(width: 32, height: 32)
                             }
                             .disabled(index == selectedOrder.count - 1)
-                            .accessibilityLabel("Move \(account.name) later")
+                            .accessibilityLabel(L("Move \(account.name) later", "", "将 \(account.name) 后移"))
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
@@ -978,8 +978,8 @@ private struct GroupEditorView: View {
             }
             .appCard()
             Text(mode == .review
-                 ? "Review flow is defined by this order: the first member drafts, the middle members cross-review, the last one finalises."
-                 : "Answers are shown in this order, and it is the order waves start in.")
+                 ? tr("Review flow is defined by this order: the first member drafts, the middle members cross-review, the last one finalises.")
+                 : tr("Answers are shown in this order, and it is the order waves start in."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -1032,7 +1032,7 @@ private struct GroupEditorView: View {
                         .font(.subheadline.weight(.semibold))
                     Picker(tr("Handoff limit"), selection: $hops) {
                         ForEach(1...3, id: \.self) { value in
-                            Text(value == 1 ? "1 hop" : "\(value) hops").tag(value)
+                            Text(value == 1 ? tr("1 hop") : L("\(value) hops", "", "\(value) 次交接")).tag(value)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -1071,13 +1071,13 @@ private struct GroupEditorView: View {
     private func modeExplanation(_ mode: GroupWorkflowMode) -> String {
         switch mode {
         case .parallel:
-            return "All target members answer at the same time — best for comparing takes."
+            return tr("All target members answer at the same time — best for comparing takes.")
         case .review:
-            return "First member drafts → middle members cross-review → last member finalises."
+            return tr("First member drafts → middle members cross-review → last member finalises.")
         case .a2aRelay:
-            return "Members can @mention another member in a reply to hand off automatically."
+            return tr("Members can @mention another member in a reply to hand off automatically.")
         case .room:
-            return "Team room with an orchestrator. Create it from Team chat."
+            return tr("Team room with an orchestrator. Create it from Team chat.")
         }
     }
 
@@ -1270,8 +1270,8 @@ private struct GroupKnowledgeView: View {
             }
             .appCard()
             Text(context.count > Self.contextLimit
-                 ? "Over the \(Self.contextLimit)-character limit the Mac app uses — trim it to save. Nothing is cut off behind your back."
-                 : "Background every member should know, up to \(Self.contextLimit) characters. It is sent into each account's open chat, so keep secrets you would not type there out of it.")
+                 ? L("Over the \(Self.contextLimit)-character limit the Mac app uses — trim it to save. Nothing is cut off behind your back.", "", "已超过 Mac 应用使用的 \(Self.contextLimit) 字符上限 — 精简后才能保存。不会在你不知情时截断任何内容。")
+                 : L("Background every member should know, up to \(Self.contextLimit) characters. It is sent into each account's open chat, so keep secrets you would not type there out of it.", "", "每位成员都应知道的背景，最多 \(Self.contextLimit) 个字符。它会发送到每个账号已打开的聊天中，因此不要放入你不会在那里输入的秘密。"))
                 .font(.caption)
                 .foregroundStyle(context.count > Self.contextLimit ? Color.red : Color.secondary)
         }
@@ -1325,7 +1325,7 @@ private struct GroupKnowledgeView: View {
             HStack {
                 Text(tr("Group skills")).font(.headline)
                 Spacer()
-                Text("\(skills.filter(\.enabled).count) on")
+                Text(L("\(skills.filter(\.enabled).count) on", "", "\(skills.filter(\.enabled).count) 个已启用"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -1371,7 +1371,7 @@ private struct GroupKnowledgeView: View {
                     }
                 ))
                 .labelsHidden()
-                .accessibilityLabel("\(skill.name) enabled")
+                .accessibilityLabel(L("\(skill.name) enabled", "", "\(skill.name) 已启用"))
             }
             Text(skill.content)
                 .font(.caption)
@@ -1489,7 +1489,7 @@ private struct GroupSkillEditorView: View {
                         HStack {
                             Text(tr("Instructions")).font(.headline)
                             Spacer()
-                            Text("\(content.count) characters")
+                            Text(L("\(content.count) characters", "", "\(content.count) 个字符"))
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                                 .monospacedDigit()
@@ -1528,7 +1528,7 @@ private struct GroupSkillEditorView: View {
             .scrollDismissesKeyboard(.interactively)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(existing == nil ? "New skill" : "Edit skill")
+            .navigationTitle(existing == nil ? tr("New skill") : tr("Edit skill"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

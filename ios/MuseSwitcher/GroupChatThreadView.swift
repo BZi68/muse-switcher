@@ -219,9 +219,9 @@ struct GroupChatThreadView: View {
                                     setMaxRelayHops(hops)
                                 } label: {
                                     if hops == group.maxRelayHops {
-                                        Label("\(hops) hops", systemImage: "checkmark")
+                                        Label(L("\(hops) hops", "", "\(hops) 次交接"), systemImage: "checkmark")
                                     } else {
-                                        Text("\(hops) hops")
+                                        Text(L("\(hops) hops", "", "\(hops) 次交接"))
                                     }
                                 }
                             }
@@ -242,13 +242,13 @@ struct GroupChatThreadView: View {
                     .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
                 }
                 .disabled(isRunningThisGroup)
-                .accessibilityLabel("Collaboration mode: \(modeTitle(group))")
+                .accessibilityLabel(L("Collaboration mode: \(modeTitle(group))", "", "协作模式：\(modeTitle(group))"))
 
                 Spacer(minLength: 8)
 
                 Text(missing > 0
-                     ? "\(group.members.count) members · \(missing) missing"
-                     : "\(group.members.count) members")
+                     ? L("\(group.members.count) members · \(missing) missing", "", "\(group.members.count) 名成员 · \(missing) 名缺失")
+                     : L("\(group.members.count) members", "", "\(group.members.count) 名成员"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(missing > 0 ? Color.orange : Color.secondary)
                     .lineLimit(1)
@@ -272,7 +272,7 @@ struct GroupChatThreadView: View {
 
     private func modeTitle(_ group: GroupChatGroup) -> String {
         group.workflowMode == .a2aRelay
-            ? "\(group.workflowMode.label) · \(group.maxRelayHops) hops"
+            ? L("\(group.workflowMode.label) · \(group.maxRelayHops) hops", "", "\(group.workflowMode.label) · \(group.maxRelayHops) 次交接")
             : group.workflowMode.label
     }
 
@@ -288,13 +288,13 @@ struct GroupChatThreadView: View {
     private func modeHint(_ mode: GroupWorkflowMode) -> String {
         switch mode {
         case .parallel:
-            return "All target members respond in parallel."
+            return tr("All target members respond in parallel.")
         case .review:
-            return "First member drafts → middle members cross-review → last member finalizes."
+            return tr("First member drafts → middle members cross-review → last member finalizes.")
         case .a2aRelay:
-            return "Members can @ another member in a reply to hand off automatically. Target one member to start a relay — @all leaves nobody to hand off to."
+            return tr("Members can @ another member in a reply to hand off automatically. Target one member to start a relay — @all leaves nobody to hand off to.")
         case .room:
-            return "One shared room. Without a mention the orchestrator replies and can delegate."
+            return tr("One shared room. Without a mention the orchestrator replies and can delegate.")
         }
     }
 
@@ -375,11 +375,11 @@ struct GroupChatThreadView: View {
                         .overlay(Circle().stroke(Color(uiColor: .systemGroupedBackground), lineWidth: 2))
                 }
             }
-            Text(group.isArchive ? "Nothing was kept from this chat" : "Ask a question below")
+            Text(group.isArchive ? tr("Nothing was kept from this chat") : tr("Ask a question below"))
                 .font(.headline)
             Text(group.isArchive
-                 ? "This archived entry has no messages."
-                 : "Type @ to mention a specific member, use @Muse auto-select to route by remaining quota, or send to all members — no mention means everyone answers.")
+                 ? tr("This archived entry has no messages.")
+                 : tr("Type @ to mention a specific member, use @Muse auto-select to route by remaining quota, or send to all members — no mention means everyone answers."))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -398,7 +398,7 @@ struct GroupChatThreadView: View {
         if Set(message.targets) == Set(group.members.map(\.accountID)) { return nil }
         let names = message.targets.compactMap { store.account(id: $0)?.name }
         guard !names.isEmpty else { return nil }
-        return "To " + names.joined(separator: ", ")
+        return L("To \(names.joined(separator: ", "))", "", "发给 \(names.joined(separator: ", "))")
     }
 
     private var archiveBar: some View {
@@ -443,12 +443,12 @@ extension GroupChatThreadView {
             } else if isRunningOtherGroup {
                 composerNote(
                     "hourglass",
-                    "Another group chat is running. Draft here if you like — sending unlocks when that round finishes."
+                    tr("Another group chat is running. Draft here if you like — sending unlocks when that round finishes.")
                 )
             } else if alive.isEmpty {
                 composerNote(
                     "person.2.slash",
-                    "None of this group's accounts still exist, so there is nobody to send to. Edit the group to add accounts back."
+                    tr("None of this group's accounts still exist, so there is nobody to send to. Edit the group to add accounts back.")
                 )
             }
 
@@ -474,7 +474,7 @@ extension GroupChatThreadView {
         HStack(spacing: 10) {
             ProgressView()
                 .controlSize(.small)
-            Text("Working — keep this screen open. Up to \(GroupChatEngine.maxConcurrent) accounts answer at once, the rest queue. The composer unlocks when the round ends.")
+            Text(L("Working — keep this screen open. Up to \(GroupChatEngine.maxConcurrent) accounts answer at once, the rest queue. The composer unlocks when the round ends.", "", "正在处理 — 请保持此屏幕打开。最多 \(GroupChatEngine.maxConcurrent) 个账号同时回答，其余排队。回合结束时输入框解锁。"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -514,7 +514,7 @@ extension GroupChatThreadView {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip(
-                    title: "@All members",
+                    title: tr("@All members"),
                     systemImage: "person.2",
                     account: nil,
                     isActive: chipTargetIDs.isEmpty && !autoClaude
@@ -523,7 +523,7 @@ extension GroupChatThreadView {
                     autoClaude = false
                 }
                 chip(
-                    title: "@Muse auto-select",
+                    title: tr("@Muse auto-select"),
                     systemImage: "bolt.fill",
                     account: nil,
                     isActive: autoClaude
@@ -805,7 +805,7 @@ extension GroupChatThreadView {
             // The draft stays exactly as typed. Losing a long question to
             // a validation error is the desktop behaviour we came here
             // to fix, not copy.
-            showAlert(title: "Not sent", text: "\(error)\n\nYour draft is still here.")
+            showAlert(title: tr("Not sent"), text: L("\(error)\n\nYour draft is still here.", "", "\(error)\n\n你的草稿还在。"))
         } else {
             draft = ""
             pinnedToBottom = true
@@ -822,7 +822,7 @@ extension GroupChatThreadView {
             accounts: store,
             groups: groupStore
         ) {
-            showAlert(title: "Could not retry", text: error)
+            showAlert(title: tr("Could not retry"), text: error)
         } else {
             pinnedToBottom = true
         }
@@ -869,7 +869,7 @@ extension GroupChatThreadView {
         groupStore.updateGroup(fresh)
         groupStore.save()
         engine.invalidateKnowledge(groupID: groupID)
-        showNotice("Saved to shared context")
+        showNotice(tr("Saved to shared context"))
     }
 
     private func showNotice(_ text: String) {
@@ -933,11 +933,11 @@ private enum MentionCandidate: Identifiable {
                !role.isEmpty {
                 return role
             }
-            return alive.account.email ?? "Member"
+            return alive.account.email ?? tr("Member")
         case .all:
-            return "Everyone in the group"
+            return tr("Everyone in the group")
         case .muse:
-            return "Auto-select by remaining quota"
+            return tr("Auto-select by remaining quota")
         }
     }
 }
@@ -1073,14 +1073,34 @@ private struct GroupMessageRow: View {
         var result: [String] = []
         if let stage = message.stageLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
            !stage.isEmpty {
-            result.append(stage)
+            result.append(localizedStageLabel(stage))
         } else if let hop = message.hopDepth, hop > 0 {
-            result.append("Handoff \(hop)")
+            result.append(L("Handoff \(hop)", "", "交接 \(hop)"))
         }
         if message.autoRouted {
-            result.append("Auto-selected")
+            result.append(tr("Auto-selected"))
         }
         return result
+    }
+
+    /// Stage labels are stored in English (they also ride into round
+    /// summaries), so they are translated only where they are shown.
+    private func localizedStageLabel(_ stage: String) -> String {
+        switch stage {
+        case "Initial draft": return tr("Initial draft")
+        case "Cross review": return tr("Cross review")
+        case "Final synthesis": return tr("Final synthesis")
+        case "Draft": return tr("Draft")
+        case "Review": return tr("Review")
+        case "Final": return tr("Final")
+        default:
+            let prefix = "A2A Handoff #"
+            if stage.hasPrefix(prefix) {
+                let hop = String(stage.dropFirst(prefix.count))
+                return L("A2A Handoff #\(hop)", "", "A2A 交接 #\(hop)")
+            }
+            return stage
+        }
     }
 
     @ViewBuilder
@@ -1101,7 +1121,7 @@ private struct GroupMessageRow: View {
             }
         } else if message.status == .queued {
             Label(
-                "Queued — starts when a slot frees up. Only \(GroupChatEngine.maxConcurrent) accounts run at once, so nobody is left fighting for memory.",
+                L("Queued — starts when a slot frees up. Only \(GroupChatEngine.maxConcurrent) accounts run at once, so nobody is left fighting for memory.", "", "排队中 — 有空位时开始。最多 \(GroupChatEngine.maxConcurrent) 个账号同时运行，以免争抢内存。"),
                 systemImage: "hourglass"
             )
             .font(.subheadline)
@@ -1164,7 +1184,7 @@ private struct GroupMessageRow: View {
                             copied = false
                         }
                     } label: {
-                        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        Label(copied ? tr("Copied") : tr("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
                             .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.bordered)
@@ -1219,31 +1239,31 @@ private struct GroupChatInfoSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    section("Where your message goes", [
+                    section(tr("Where your message goes"), [
                         ("bubble.left.and.bubble.right",
-                         "Into each account's chat that is already open — it does not start a new chat. An account sitting on a page without a chat box, like Spaces or settings, is taken to muse.ai home first."),
+                         tr("Into each account's chat that is already open — it does not start a new chat. An account sitting on a page without a chat box, like Spaces or settings, is taken to muse.ai home first.")),
                         ("pencil.slash",
-                         "An account with an unsent draft in its chat box is skipped, never overwritten. Its card says so, and Retry works once you have sent or cleared that draft."),
+                         tr("An account with an unsent draft in its chat box is skipped, never overwritten. Its card says so, and Retry works once you have sent or cleared that draft.")),
                         ("iphone",
-                         "Keep this screen open while a round runs. The accounts' pages stay alive behind it; leaving can strand answers halfway."),
+                         tr("Keep this screen open while a round runs. The accounts' pages stay alive behind it; leaving can strand answers halfway.")),
                         ("hourglass",
-                         "At most \(GroupChatEngine.maxConcurrent) accounts run at the same time — every one is a full desktop muse.ai, which is real memory on a phone. The rest queue and start as slots free up."),
+                         L("At most \(GroupChatEngine.maxConcurrent) accounts run at the same time — every one is a full desktop muse.ai, which is real memory on a phone. The rest queue and start as slots free up.", "", "最多 \(GroupChatEngine.maxConcurrent) 个账号同时运行 — 每个都是完整的桌面版 muse.ai，在手机上确实占用内存。其余排队，有空位时开始。")),
                         ("gauge",
-                         "Every account that answers spends its own quota.")
+                         tr("Every account that answers spends its own quota."))
                     ])
-                    section("Who answers", [
+                    section(tr("Who answers"), [
                         ("at",
-                         "No mention and no chips selected means all members. Chips above the composer pick targets without touching your text; mentions in the text work too — type @ and choose, names with spaces included."),
+                         tr("No mention and no chips selected means all members. Chips above the composer pick targets without touching your text; mentions in the text work too — type @ and choose, names with spaces included.")),
                         ("bolt",
-                         "@Muse auto-select routes to the member with the most quota left, instead of asking everyone."),
+                         tr("@Muse auto-select routes to the member with the most quota left, instead of asking everyone.")),
                         ("arrow.left.arrow.right",
-                         "A2A handoff needs someone left to hand off to: @all will not relay, because everyone is already in. Target one member to start a relay, and they can @ the next member themselves.")
+                         tr("A2A handoff needs someone left to hand off to: @all will not relay, because everyone is already in. Target one member to start a relay, and they can @ the next member themselves."))
                     ])
-                    section("Modes and context", [
+                    section(tr("Modes and context"), [
                         ("person.2",
-                         "Parallel: all target members answer the same question. Review flow: the first member drafts, the middle members cross-review, the last one finalizes — member order is the pipeline."),
+                         tr("Parallel: all target members answer the same question. Review flow: the first member drafts, the middle members cross-review, the last one finalizes — member order is the pipeline.")),
                         ("pin",
-                         "Save context keeps the start of a reply in the group's shared context, and Save this round keeps a summary of the latest answers. Members are given that context with later messages; the oldest entries fall off once it grows past 8,000 characters.")
+                         tr("Save context keeps the start of a reply in the group's shared context, and Save this round keeps a summary of the latest answers. Members are given that context with later messages; the oldest entries fall off once it grows past 8,000 characters."))
                     ])
                 }
                 .padding(16)

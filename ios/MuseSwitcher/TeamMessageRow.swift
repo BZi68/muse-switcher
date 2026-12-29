@@ -57,7 +57,7 @@ struct TeamMessageRow: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text(isUser ? "You" : message.senderName)
+            Text(isUser ? tr("You") : message.senderName)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(color)
                 .lineLimit(1)
@@ -73,7 +73,7 @@ struct TeamMessageRow: View {
                     .foregroundStyle(Color.accentColor)
                     .accessibilityLabel(tr("Pinned"))
             }
-            Text(timeText + (message.editedAt != nil ? " · edited" : ""))
+            Text(timeText + (message.editedAt != nil ? tr(" · edited") : ""))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -138,7 +138,7 @@ struct TeamMessageRow: View {
                 onQuoteTap(reply.id)
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(reply.isUser ? "You" : reply.senderName)
+                    Text(reply.isUser ? tr("You") : reply.senderName)
                         .font(.caption.weight(.bold))
                         .foregroundStyle(isUser
                             ? Color.white
@@ -160,7 +160,7 @@ struct TeamMessageRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Replied message from \(reply.isUser ? "you" : reply.senderName)")
+            .accessibilityLabel(L("Replied message from \(reply.isUser ? "you" : reply.senderName)", "", "\(reply.isUser ? "你" : reply.senderName) 的回复消息"))
         }
     }
 
@@ -168,7 +168,7 @@ struct TeamMessageRow: View {
         let text = Markdown.plainText(reply.content)
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
-        return text.isEmpty ? "Attachment" : String(text.prefix(180))
+        return text.isEmpty ? tr("Attachment") : String(text.prefix(180))
     }
 
     @ViewBuilder
@@ -185,8 +185,8 @@ struct TeamMessageRow: View {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(progressText ?? (message.status == .queued
-                    ? "Queued — starts when a slot frees up."
-                    : "Working…"))
+                    ? tr("Queued — starts when a slot frees up.")
+                    : tr("Working…")))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -246,7 +246,7 @@ struct TeamMessageRow: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Attachment \(attachment.name)")
+        .accessibilityLabel(L("Attachment \(attachment.name)", "", "附件 \(attachment.name)"))
     }
 
     private func formatSize(_ bytes: Int64) -> String {
@@ -278,7 +278,7 @@ struct TeamMessageRow: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(
-                        "\(emoji) from \(list.map { $0.actorName }.joined(separator: ", "))")
+                        L("\(emoji) from \(list.map { $0.actorName }.joined(separator: ", "))", "", "\(emoji)，来自 \(list.map { $0.actorName }.joined(separator: ", "))"))
                 }
             }
         }
@@ -286,11 +286,11 @@ struct TeamMessageRow: View {
 
     private var actionsRow: some View {
         HStack(spacing: 4) {
-            iconButton("arrowshape.turn.up.left", label: "Reply", action: onReply)
+            iconButton("arrowshape.turn.up.left", label: tr("Reply"), action: onReply)
             if isUser {
-                iconButton("doc.on.doc", label: "Copy", action: onCopy)
+                iconButton("doc.on.doc", label: tr("Copy"), action: onCopy)
             } else {
-                iconButton("face.smiling", label: "React", action: onReact)
+                iconButton("face.smiling", label: tr("React"), action: onReact)
             }
             Menu {
                 Button(action: onReply) {
@@ -305,7 +305,7 @@ struct TeamMessageRow: View {
                     Label(tr("Copy"), systemImage: "doc.on.doc")
                 }
                 Button(action: onTogglePin) {
-                    Label(message.pinned ? "Unpin" : "Pin",
+                    Label(message.pinned ? tr("Unpin") : tr("Pin"),
                           systemImage: message.pinned ? "pin.slash" : "pin")
                 }
                 if isUser {
@@ -339,7 +339,7 @@ struct TeamMessageRow: View {
             }
             .accessibilityLabel(tr("More actions"))
             if !isUser, [.failed, .needsLogin, .timedOut].contains(message.status) {
-                iconButton("arrow.clockwise", label: "Retry", action: onRetry)
+                iconButton("arrow.clockwise", label: tr("Retry"), action: onRetry)
                     .disabled(isEngineRunning)
             }
         }

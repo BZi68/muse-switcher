@@ -202,7 +202,7 @@ struct TaskBoardView: View {
     private func filterChips(_ group: GroupChatGroup) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("all", label: "All", count: group.tasks.count)
+                chip("all", label: tr("All"), count: group.tasks.count)
                 ForEach(TeamLogic.taskStatuses, id: \.self) { status in
                     chip(status,
                          label: teamTaskStatusLabel(status),
@@ -297,7 +297,7 @@ struct TaskBoardView: View {
         .buttonStyle(.plain)
         .appCard()
         .accessibilityLabel(
-            "\(task.title), \(teamTaskStatusLabel(task.status)), \(teamTaskPriorityLabel(task.priority)) priority")
+            L("\(task.title), \(teamTaskStatusLabel(task.status)), \(teamTaskPriorityLabel(task.priority)) priority", "", "\(task.title)，\(teamTaskStatusLabel(task.status))，\(teamTaskPriorityLabel(task.priority))优先级"))
     }
 }
 
@@ -377,7 +377,7 @@ private struct TaskDetailView: View {
                     HStack(spacing: 8) {
                         pill(teamTaskStatusLabel(task.status),
                              color: teamTaskStatusColor(task.status))
-                        pill("\(teamTaskPriorityLabel(task.priority)) priority",
+                        pill(L("\(teamTaskPriorityLabel(task.priority)) priority", "", "\(teamTaskPriorityLabel(task.priority))优先级"),
                              color: teamTaskPriorityColor(task.priority))
                         if let tag = task.projectTag, !tag.isEmpty {
                             pill(tag, color: .accentColor)
@@ -389,7 +389,7 @@ private struct TaskDetailView: View {
                     Divider()
                     detailRow(tr("Owner"), ownerText(group, task))
                     detailRow(tr("Created by"),
-                              task.createdByName.isEmpty ? "You" : task.createdByName)
+                              task.createdByName.isEmpty ? tr("You") : task.createdByName)
                     detailRow(tr("Updated"), AppTheme.relativeText(for: task.updatedAt))
                     if let completedAt = task.completedAt {
                         detailRow(tr("Completed"), AppTheme.relativeText(for: completedAt))
@@ -448,12 +448,12 @@ private struct TaskDetailView: View {
                             HStack(alignment: .top, spacing: 10) {
                                 TeamAvatarView(
                                     group: group, accountID: entry.actorID,
-                                    name: entry.actorName.isEmpty ? "You" : entry.actorName,
+                                    name: entry.actorName.isEmpty ? tr("You") : entry.actorName,
                                     size: 28, groupStore: groupStore)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(entry.summary)
                                         .font(.subheadline)
-                                    Text("\(entry.actorName.isEmpty ? "You" : entry.actorName) · \(AppTheme.relativeText(for: entry.createdAt))")
+                                    Text(L("\(entry.actorName.isEmpty ? "You" : entry.actorName) · \(AppTheme.relativeText(for: entry.createdAt))", "", "\(entry.actorName.isEmpty ? "你" : entry.actorName) · \(AppTheme.relativeText(for: entry.createdAt))"))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -491,9 +491,9 @@ private struct TaskDetailView: View {
     }
 
     private func ownerText(_ group: GroupChatGroup, _ task: TeamTask) -> String {
-        guard let ownerID = task.ownerID else { return "Unassigned" }
+        guard let ownerID = task.ownerID else { return tr("Unassigned") }
         let name = teamMemberName(group, ownerID, store: store)
-        return name.isEmpty ? "Removed member" : name
+        return name.isEmpty ? tr("Removed member") : name
     }
 
     private func sendAnswer(_ group: GroupChatGroup, _ task: TeamTask) {
@@ -576,7 +576,7 @@ private struct TaskFormView: View {
                     .frame(minHeight: 44)
                 }
             }
-            .navigationTitle(taskID == nil ? "New task" : "Edit task")
+            .navigationTitle(taskID == nil ? tr("New task") : tr("Edit task"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -711,7 +711,7 @@ struct TeamSettingsView: View {
                     }
                 }
             }
-            .navigationTitle(existingID == nil ? "New team" : "Manage team")
+            .navigationTitle(existingID == nil ? tr("New team") : tr("Manage team"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -720,7 +720,7 @@ struct TeamSettingsView: View {
                         .frame(minHeight: 44)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existingID == nil ? "Create" : "Save") { save() }
+                    Button(existingID == nil ? tr("Create") : tr("Save")) { save() }
                         .foregroundStyle(.green)
                         .fontWeight(.semibold)
                         .frame(minHeight: 44)
@@ -836,7 +836,7 @@ struct TeamSettingsView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Bubble color \(hex)")
+                            .accessibilityLabel(L("Bubble color \(hex)", "", "气泡颜色 \(hex)"))
                             .accessibilityAddTraits(
                                 profiles[accountID]?.colorHex == hex ? .isSelected : [])
                         }
@@ -870,7 +870,7 @@ struct TeamSettingsView: View {
         let profile = profiles[accountID]?.displayName
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !profile.isEmpty { return profile }
-        return store.account(id: accountID)?.name ?? "Agent"
+        return store.account(id: accountID)?.name ?? tr("Agent")
     }
 
     private func profileBinding(
@@ -942,7 +942,7 @@ struct TeamSettingsView: View {
               let jpeg = resizedJPEG(image),
               let fileName = groupStore.saveAvatar(data: jpeg, accountID: accountID)
         else {
-            alertText = "That photo could not be read. Try another one."
+            alertText = tr("That photo could not be read. Try another one.")
             showAlert = true
             return
         }

@@ -218,7 +218,7 @@ struct CookieTutorialView: View {
                     .frame(width: 32, height: 32)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint))
                     .accessibilityHidden(true)
-                Text(title)
+                Text(tr(title))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -237,13 +237,13 @@ struct CookieTutorialView: View {
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
                 .background(Circle().fill(AppTheme.heroGradient))
-            Text(text)
+            Text(tr(text))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Step \(number). \(text)")
+        .accessibilityLabel(L("Step \(number). \(tr(text))", "", "第 \(number) 步。\(tr(text))"))
     }
 
     private func bullet(_ text: String) -> some View {
@@ -253,7 +253,7 @@ struct CookieTutorialView: View {
                 .frame(width: 5, height: 5)
                 .padding(.top, 7)
                 .accessibilityHidden(true)
-            Text(text)
+            Text(tr(text))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -262,9 +262,9 @@ struct CookieTutorialView: View {
 
     private func problem(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title)
+            Text(tr(title))
                 .font(.subheadline.weight(.semibold))
-            Text(text)
+            Text(tr(text))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -279,7 +279,7 @@ struct CookieTutorialView: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.orange)
                 .accessibilityHidden(true)
-            Text(text)
+            Text(tr(text))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -445,7 +445,7 @@ struct ProxyTutorialView: View {
                     .frame(width: 32, height: 32)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint))
                     .accessibilityHidden(true)
-                Text(title)
+                Text(tr(title))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -464,13 +464,13 @@ struct ProxyTutorialView: View {
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
                 .background(Circle().fill(AppTheme.heroGradient))
-            Text(text)
+            Text(tr(text))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Step \(number). \(text)")
+        .accessibilityLabel(L("Step \(number). \(tr(text))", "", "第 \(number) 步。\(tr(text))"))
     }
 
     private func bullet(_ text: String) -> some View {
@@ -480,7 +480,7 @@ struct ProxyTutorialView: View {
                 .frame(width: 5, height: 5)
                 .padding(.top, 7)
                 .accessibilityHidden(true)
-            Text(text)
+            Text(tr(text))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -489,9 +489,9 @@ struct ProxyTutorialView: View {
 
     private func problem(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title)
+            Text(tr(title))
                 .font(.subheadline.weight(.semibold))
-            Text(text)
+            Text(tr(text))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -506,7 +506,7 @@ struct ProxyTutorialView: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.orange)
                 .accessibilityHidden(true)
-            Text(text)
+            Text(tr(text))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

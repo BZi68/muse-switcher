@@ -224,12 +224,12 @@ struct TeamRoomView: View {
                 composerArea(group)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(group.name.isEmpty ? "Team" : group.name)
+            .navigationTitle(group.name.isEmpty ? tr("Team") : group.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
-                        Text(group.name.isEmpty ? "Team" : group.name)
+                        Text(group.name.isEmpty ? tr("Team") : group.name)
                             .font(.headline)
                             .lineLimit(1)
                         Text(roomSubtitle(group))
@@ -315,7 +315,7 @@ struct TeamRoomView: View {
     private func roomSubtitle(_ group: GroupChatGroup) -> String {
         let members = teamMembers(group, store: store)
         let orchestrator = members.first { $0.id == group.orchestratorID }?.name
-        var text = "Room · \(members.count) members"
+        var text = L("Room · \(members.count) members", "", "房间 · \(members.count) 名成员")
         if let orchestrator { text += " · @\(orchestrator)" }
         return text
     }
@@ -369,7 +369,7 @@ struct TeamRoomView: View {
     }
 
     private func pinnedPreview(_ group: GroupChatGroup, _ message: GroupChatMessage) -> String {
-        let who = message.isUser ? "You" : message.senderName
+        let who = message.isUser ? tr("You") : message.senderName
         let text = Markdown.plainText(message.content)
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
         return "\(who): \(String(text.prefix(90)))"
@@ -386,7 +386,7 @@ struct TeamRoomView: View {
                     }
                     ForEach(pinned) { message in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(message.isUser ? "You" : message.senderName)
+                            Text(message.isUser ? tr("You") : message.senderName)
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(message.isUser
                                     ? Color.accentColor
@@ -444,7 +444,7 @@ struct TeamRoomView: View {
                             if let refusal = engine.retry(
                                 groupID: groupID, messageID: message.id,
                                 accounts: store, groups: groupStore) {
-                                showAlert(title: "Not retried", text: refusal)
+                                showAlert(title: tr("Not retried"), text: refusal)
                             }
                         },
                         onContinue: {
@@ -500,12 +500,12 @@ struct TeamRoomView: View {
 
     private func emptyState(_ group: GroupChatGroup) -> some View {
         let orchestrator = teamMembers(group, store: store)
-            .first { $0.id == group.orchestratorID }?.name ?? "the orchestrator"
+            .first { $0.id == group.orchestratorID }?.name ?? tr("the orchestrator")
         return VStack(spacing: 10) {
             Image(systemName: "person.3.fill")
                 .font(.largeTitle)
                 .foregroundStyle(Color.accentColor)
-            Text("Send a message to start. Without a mention, \(orchestrator) replies and can brief the team. Type @ to mention someone.")
+            Text(L("Send a message to start. Without a mention, \(orchestrator) replies and can brief the team. Type @ to mention someone.", "", "发送一条消息开始。没有提及时，\(orchestrator)会回复并向团队说明情况。输入 @ 可提及某人。"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -607,7 +607,7 @@ struct TeamRoomView: View {
             attachments: pending, accounts: store, groups: groupStore)
         if let refusal {
             // Draft, reply target and staged files stay put.
-            showAlert(title: "Not sent", text: refusal)
+            showAlert(title: tr("Not sent"), text: refusal)
         } else {
             draft = ""
             replyToID = nil
@@ -622,7 +622,7 @@ struct TeamRoomView: View {
            let reply = group.messages.first(where: { $0.id == replyToID }) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Replying to \(reply.isUser ? "You" : reply.senderName)")
+                    Text(L("Replying to \(reply.isUser ? "You" : reply.senderName)", "", "回复 \(reply.isUser ? "你" : reply.senderName)"))
                         .font(.caption.weight(.bold))
                     Text(quoteText(reply))
                         .font(.caption)
@@ -650,7 +650,7 @@ struct TeamRoomView: View {
         let text = Markdown.plainText(message.content)
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
-        return text.isEmpty ? "Attachment" : String(text.prefix(120))
+        return text.isEmpty ? tr("Attachment") : String(text.prefix(120))
     }
 
     @ViewBuilder
@@ -675,7 +675,7 @@ struct TeamRoomView: View {
                                 .foregroundStyle(.secondary)
                                 .frame(width: 44, height: 44)
                         }
-                        .accessibilityLabel("Remove \(attachment.name)")
+                        .accessibilityLabel(L("Remove \(attachment.name)", "", "移除 \(attachment.name)"))
                     }
                     .padding(.leading, 12)
                     .background(
@@ -715,7 +715,7 @@ struct TeamRoomView: View {
             if showAll || !matches.isEmpty {
                 VStack(spacing: 0) {
                     if showAll {
-                        mentionRow(group, accountID: nil, label: "@all — everyone") {
+                        mentionRow(group, accountID: nil, label: tr("@all — everyone")) {
                             insertMention("@all ")
                         }
                     }
@@ -723,7 +723,7 @@ struct TeamRoomView: View {
                         let role = group.profile(for: member.id)?.role ?? ""
                         mentionRow(
                             group, accountID: member.id,
-                            label: "@\(member.name) · \(role.isEmpty ? "Team member" : role)"
+                            label: L("@\(member.name) · \(role.isEmpty ? "Team member" : role)", "", "@\(member.name) · \(role.isEmpty ? "团队成员" : role)")
                         ) {
                             insertMention("@\(member.name) ")
                         }
@@ -771,16 +771,16 @@ struct TeamRoomView: View {
     /// Desktop limits: 10 files, 20 MB each, 50 MB total.
     private func stage(data: Data, name: String, mimeType: String) {
         guard pending.count < 10 else {
-            showAlert(title: "Attach", text: "Attach at most 10 files at once.")
+            showAlert(title: tr("Attach"), text: tr("Attach at most 10 files at once."))
             return
         }
         guard data.count <= 20 * 1024 * 1024 else {
-            showAlert(title: "Attach", text: "\(name) is larger than 20 MB.")
+            showAlert(title: tr("Attach"), text: L("\(name) is larger than 20 MB.", "", "\(name) 大于 20 MB。"))
             return
         }
         let total = pending.reduce(0) { $0 + $1.sizeBytes } + Int64(data.count)
         guard total <= 50 * 1024 * 1024 else {
-            showAlert(title: "Attach", text: "Attachments are larger than 50 MB in total.")
+            showAlert(title: tr("Attach"), text: tr("Attachments are larger than 50 MB in total."))
             return
         }
         let safeName = String(name.map { "/\\:*?\"<>|".contains($0) ? "_" : $0 }
@@ -789,7 +789,7 @@ struct TeamRoomView: View {
             groupID: groupID, data: data,
             name: safeName.isEmpty ? "attachment" : safeName,
             mimeType: mimeType) else {
-            showAlert(title: "Attach", text: "That file could not be read.")
+            showAlert(title: tr("Attach"), text: tr("That file could not be read."))
             return
         }
         pending.append(attachment)
@@ -801,7 +801,7 @@ struct TeamRoomView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             guard let data = try? Data(contentsOf: url) else {
-                showAlert(title: "Attach", text: "That file could not be read.")
+                showAlert(title: tr("Attach"), text: tr("That file could not be read."))
                 continue
             }
             let mime = UTType(filenameExtension: url.pathExtension)?
@@ -826,8 +826,8 @@ struct TeamRoomView: View {
         guard let image = UIPasteboard.general.image,
               let data = image.jpegData(compressionQuality: 0.9) else {
             showAlert(
-                title: "Paste image",
-                text: "No image in the clipboard. Copy an image first, or attach a file.")
+                title: tr("Paste image"),
+                text: tr("No image in the clipboard. Copy an image first, or attach a file."))
             return
         }
         stage(data: data, name: "pasted-image.jpg", mimeType: "image/jpeg")

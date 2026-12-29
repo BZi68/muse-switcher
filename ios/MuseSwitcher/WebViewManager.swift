@@ -245,7 +245,7 @@ final class WebViewManager: ObservableObject {
     static func testProxy(settings: AccountProxySettings, password: String?) async -> String {
         guard let configuration = makeProxyConfiguration(settings: settings, password: password)
         else {
-            return "Proxy unavailable (the host or port is not usable)"
+            return tr("Proxy unavailable (the host or port is not usable)")
         }
         let sessionConfiguration = URLSessionConfiguration.ephemeral
         sessionConfiguration.proxyConfigurations = [configuration]
@@ -260,10 +260,10 @@ final class WebViewManager: ObservableObject {
             let (_, response) = try await session.data(for: request)
             let ms = Int(Date().timeIntervalSince(start) * 1000)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 200
-            return "Proxy reachable · \(ms) ms (HTTP \(code))"
+            return L("Proxy reachable · \(ms) ms (HTTP \(code))", "", "代理可达 · \(ms) 毫秒（HTTP \(code)）")
         } catch {
             let ms = Int(Date().timeIntervalSince(start) * 1000)
-            return "Proxy unavailable (\(error.localizedDescription), took \(ms) ms)"
+            return L("Proxy unavailable (\(error.localizedDescription), took \(ms) ms)", "", "代理不可用（\(error.localizedDescription)，耗时 \(ms) 毫秒）")
         }
     }
 

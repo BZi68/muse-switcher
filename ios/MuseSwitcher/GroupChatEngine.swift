@@ -233,23 +233,23 @@ final class GroupChatEngine: ObservableObject {
     @discardableResult
     func send(groupID: UUID, text: String, chipTargetIDs: [UUID], autoClaude: Bool, accounts: AccountStore, groups: GroupChatStore) -> String? {
         guard !isRunning, activeBatch == nil else {
-            return "Another group chat round is still running. Wait for it to finish, or cancel it first."
+            return tr("Another group chat round is still running. Wait for it to finish, or cancel it first.")
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return "The message is empty."
+            return tr("The message is empty.")
         }
         guard let group = groups.group(id: groupID) else {
-            return "This group no longer exists."
+            return tr("This group no longer exists.")
         }
         guard !group.isArchive else {
-            return "This archive is read-only."
+            return tr("This archive is read-only.")
         }
         guard !group.isTeam else {
-            return "This is a team room. Send from the team chat instead."
+            return tr("This is a team room. Send from the team chat instead.")
         }
         let eligible = eligibleMembers(of: group, accounts: accounts)
         guard !eligible.isEmpty else {
-            return "This group has no members whose accounts still exist."
+            return tr("This group has no members whose accounts still exist.")
         }
 
         // Desktop's dispatch resolution (AppController.swift:3204-3225).
@@ -277,7 +277,7 @@ final class GroupChatEngine: ObservableObject {
             let wantsAuto = autoClaude || parsed.channels.contains("muse")
             if wantsAuto && dispatch.isEmpty {
                 guard let picked = pickAutoAccount(groupID: groupID, eligible: eligible, excluded: []) else {
-                    return "All Muse accounts in this group have exhausted their quota, based on the last quota reading, so @Muse has nobody to route to."
+                    return tr("All Muse accounts in this group have exhausted their quota, based on the last quota reading, so @Muse has nobody to route to.")
                 }
                 dispatch.append((picked, true))
             }
@@ -359,28 +359,28 @@ final class GroupChatEngine: ObservableObject {
     @discardableResult
     func retry(groupID: UUID, messageID: UUID, accounts: AccountStore, groups: GroupChatStore) -> String? {
         guard !isRunning, activeBatch == nil else {
-            return "Another group chat round is still running. Wait for it to finish, or cancel it first."
+            return tr("Another group chat round is still running. Wait for it to finish, or cancel it first.")
         }
         guard let group = groups.group(id: groupID) else {
-            return "That message no longer exists."
+            return tr("That message no longer exists.")
         }
         if group.isTeam {
             return retryTeam(groupID: groupID, messageID: messageID, accounts: accounts, groups: groups)
         }
         guard let index = group.messages.firstIndex(where: { $0.id == messageID }) else {
-            return "That message no longer exists."
+            return tr("That message no longer exists.")
         }
         let message = group.messages[index]
         guard !message.isUser,
               message.status == .failed || message.status == .needsLogin || message.status == .timedOut else {
-            return "Only a failed reply can be retried."
+            return tr("Only a failed reply can be retried.")
         }
         guard let accountID = message.accountID, let account = accounts.account(id: accountID) else {
-            return "That account no longer exists, so the reply cannot be retried."
+            return tr("That account no longer exists, so the reply cannot be retried.")
         }
         guard let question = group.messages[..<index].last(where: { $0.isUser })?.content,
               !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return "The original question could not be found."
+            return tr("The original question could not be found.")
         }
 
         groups.mutateGroup(id: groupID, persist: true) { group in
@@ -415,18 +415,18 @@ final class GroupChatEngine: ObservableObject {
         accounts: AccountStore, groups: GroupChatStore
     ) -> String? {
         guard !isRunning, activeBatch == nil else {
-            return "Another round is still running. Wait for it to finish, or cancel it first."
+            return tr("Another round is still running. Wait for it to finish, or cancel it first.")
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || !attachments.isEmpty else {
-            return "Write a message or attach a file first."
+            return tr("Write a message or attach a file first.")
         }
         guard let group = groups.group(id: groupID), group.isTeam else {
-            return "This team no longer exists."
+            return tr("This team no longer exists.")
         }
         let eligible = eligibleMembers(of: group, accounts: accounts)
         guard !eligible.isEmpty else {
-            return "No team member is available right now."
+            return tr("No team member is available right now.")
         }
         let members = eligible.map { (id: $0.account.id, name: $0.displayName) }
         let targetIDs = TeamLogic.routeTargets(
@@ -476,26 +476,26 @@ final class GroupChatEngine: ObservableObject {
         accounts: AccountStore, groups: GroupChatStore
     ) -> String? {
         guard !isRunning, activeBatch == nil else {
-            return "Another round is still running. Wait for it to finish, or cancel it first."
+            return tr("Another round is still running. Wait for it to finish, or cancel it first.")
         }
         guard let group = groups.group(id: groupID),
               let message = group.messages.first(where: { $0.id == messageID }) else {
-            return "That message no longer exists."
+            return tr("That message no longer exists.")
         }
         guard !message.isUser,
               message.status == .failed || message.status == .needsLogin
                 || message.status == .timedOut else {
-            return "Only a failed reply can be retried."
+            return tr("Only a failed reply can be retried.")
         }
         guard let accountID = message.accountID else {
-            return "That reply has no sender."
+            return tr("That reply has no sender.")
         }
         guard accounts.account(id: accountID) != nil else {
-            return "That team member is not available."
+            return tr("That team member is not available.")
         }
         guard let trigger = group.messages.first(where: { $0.id == message.replyToID })
             ?? group.messages.last(where: { $0.isUser }) else {
-            return "Original message not found."
+            return tr("Original message not found.")
         }
         groups.mutateGroup(id: groupID, persist: true) { group in
             guard let i = group.messages.firstIndex(where: { $0.id == messageID }) else { return }
@@ -535,7 +535,7 @@ final class GroupChatEngine: ObservableObject {
             if turns >= 64 || budgetRemaining == 0 {
                 updateMessage(job.messageID, context: context, persist: true) {
                     $0.status = .failed
-                    $0.error = "Team turn limit reached for this message (\(turns) turns used). Send a new message to continue the chain."
+                    $0.error = L("Team turn limit reached for this message (\(turns) turns used). Send a new message to continue the chain.", "", "这条消息已达到团队回合上限（已用 \(turns) 个回合）。发一条新消息继续。")
                 }
                 continue
             }
@@ -543,7 +543,7 @@ final class GroupChatEngine: ObservableObject {
             if memberTurns > 16 {
                 updateMessage(job.messageID, context: context, persist: true) {
                     $0.status = .failed
-                    $0.error = "This teammate already took 16 turns for this message. Send a new message to continue."
+                    $0.error = tr("This teammate already took 16 turns for this message. Send a new message to continue.")
                 }
                 continue
             }
@@ -556,7 +556,7 @@ final class GroupChatEngine: ObservableObject {
             guard let member = eligible.first(where: { $0.account.id == job.accountID }) else {
                 updateMessage(job.messageID, context: context, persist: true) {
                     $0.status = .failed
-                    $0.error = "That team member is not available."
+                    $0.error = tr("That team member is not available.")
                 }
                 continue
             }
@@ -649,13 +649,13 @@ final class GroupChatEngine: ObservableObject {
                 let wasSending = group.messages[index].status == .sending
                 group.messages[index].status = .cancelled
                 if sent.contains(group.messages[index].id) {
-                    group.messages[index].error = "Stopped watching. The prompt was already sent, so Muse may still answer in that chat."
+                    group.messages[index].error = tr("Stopped watching. The prompt was already sent, so Muse may still answer in that chat.")
                 } else if wasSending {
                     // The send script may have delivered before its result
                     // came back; claiming either way would be a guess.
-                    group.messages[index].error = "Cancelled while sending, so the prompt may or may not have been delivered. Open the account to check the chat."
+                    group.messages[index].error = tr("Cancelled while sending, so the prompt may or may not have been delivered. Open the account to check the chat.")
                 } else {
-                    group.messages[index].error = "Cancelled before this prompt was sent."
+                    group.messages[index].error = tr("Cancelled before this prompt was sent.")
                 }
             }
         }
@@ -839,7 +839,7 @@ final class GroupChatEngine: ObservableObject {
             for rest in jobs.dropFirst() {
                 updateMessage(rest.messageID, context: context, persist: true) {
                     $0.status = .failed
-                    $0.error = "Draft failed, review skipped"
+                    $0.error = tr("Draft failed, review skipped")
                 }
             }
             return
@@ -1173,7 +1173,7 @@ final class GroupChatEngine: ObservableObject {
         // Deleted between dispatch and our turn: do not resurrect its
         // purged data store by creating a web view for it.
         guard let account = context.accounts.account(id: accountID) else {
-            return fail(.failed, "This account was deleted before the prompt could be sent.")
+            return fail(.failed, tr("This account was deleted before the prompt could be sent."))
         }
         guard let group = context.groups.group(id: context.groupID) else {
             return done(.failed)
@@ -1227,7 +1227,7 @@ final class GroupChatEngine: ObservableObject {
         await installHooksAndWake(view)
         if await composerHasDraft(view) {
             guard isCurrent(context) else { return done(.cancelled) }
-            return fail(.failed, "This account has an unsent draft in its chat box, so nothing was sent — sending would have replaced it. Open the account, send or clear the draft, then try again.")
+            return fail(.failed, tr("This account has an unsent draft in its chat box, so nothing was sent — sending would have replaced it. Open the account, send or clear the draft, then try again."))
         }
         guard isCurrent(context) else { return done(.cancelled) }
 
@@ -1254,14 +1254,14 @@ final class GroupChatEngine: ObservableObject {
             // main chat is never restarted under itself.
             if view.url?.path != "/" && view.url?.path.isEmpty != true {
                 updateMessage(messageID, context: context, persist: true) { $0.status = .preparing }
-                progressByMessage[messageID] = "No chat box on that page — opening muse.ai home…"
+                progressByMessage[messageID] = tr("No chat box on that page — opening muse.ai home…")
                 view.load(URLRequest(url: WebViewManager.museURL))
                 _ = await waitForPage(view, context: context)
                 guard isCurrent(context) else { return done(.cancelled) }
                 await installHooksAndWake(view)
                 if await composerHasDraft(view) {
                     progressByMessage.removeValue(forKey: messageID)
-                    return fail(.failed, "This account has an unsent draft in its chat box, so nothing was sent — sending would have replaced it. Open the account, send or clear the draft, then try again.")
+                    return fail(.failed, tr("This account has an unsent draft in its chat box, so nothing was sent — sending would have replaced it. Open the account, send or clear the draft, then try again."))
                 }
                 progressByMessage.removeValue(forKey: messageID)
                 if !attachments.isEmpty {
@@ -1323,7 +1323,7 @@ final class GroupChatEngine: ObservableObject {
             let url = context.groups.attachmentFile(
                 groupID: context.groupID, attachment: attachment)
             guard let data = try? Data(contentsOf: url) else {
-                return "Attachment could not be read: \(attachment.name)"
+                return L("Attachment could not be read: \(attachment.name)", "", "无法读取附件：\(attachment.name)")
             }
             payload.append([
                 "name": attachment.name,
@@ -1333,14 +1333,14 @@ final class GroupChatEngine: ObservableObject {
         }
         guard let jsonData = try? JSONSerialization.data(withJSONObject: payload),
               let filesJson = String(data: jsonData, encoding: .utf8) else {
-            return "The Muse composer did not accept the attachments"
+            return tr("The Muse composer did not accept the attachments")
         }
         let result = await evaluateJSON(
             webView, GroupChatScripts.buildAttachFilesJs(filesJson: filesJson),
             as: SendResult.self)
         if result?.ok == true { return nil }
         return Self.nonEmpty(result?.error)
-            ?? "The Muse composer did not accept the attachments"
+            ?? tr("The Muse composer did not accept the attachments")
     }
 
     private enum SendOutcome {
@@ -1359,7 +1359,7 @@ final class GroupChatEngine: ObservableObject {
     /// "may already have sent" and retrying could deliver the prompt
     /// twice.
     private func attemptSend(_ webView: WKWebView, sendJs: String, jobID: String, attempts: Int, context: BatchContext) async -> SendOutcome {
-        var lastNoComposer = "No chat input found on the current page. Please switch to that account's page to check its sign-in status."
+        var lastNoComposer = tr("No chat input found on the current page. Please switch to that account's page to check its sign-in status.")
         for attempt in 0..<attempts {
             guard isCurrent(context) else { return .cancelled }
             if let result = await evaluateJSON(webView, sendJs, as: SendResult.self) {
@@ -1405,7 +1405,7 @@ final class GroupChatEngine: ObservableObject {
                 if consecutiveSilentPolls >= 25 {
                     updateMessage(messageID, context: context, persist: true) {
                         $0.status = .failed
-                        $0.error = "This account's page stopped responding (iOS may have reclaimed it for memory). The prompt was sent — open the account to see the chat itself."
+                        $0.error = tr("This account's page stopped responding (iOS may have reclaimed it for memory). The prompt was sent — open the account to see the chat itself.")
                     }
                     return .failed
                 }
@@ -1446,24 +1446,24 @@ final class GroupChatEngine: ObservableObject {
                 // duplicate prompt; the user can see the chat in one tap.
                 updateMessage(messageID, context: context, persist: true) {
                     $0.status = .failed
-                    $0.error = "The message looks stuck in \"sending\" on this account. It was not resent automatically, to avoid sending it twice — open the account to check the chat."
+                    $0.error = tr("The message looks stuck in \"sending\" on this account. It was not resent automatically, to avoid sending it twice — open the account to check the chat.")
                 }
                 return .failed
             case "needs_auth":
                 updateMessage(messageID, context: context, persist: true) {
                     $0.status = .needsLogin
-                    $0.error = Self.nonEmpty(result.error) ?? "This account needs attention on its own page."
+                    $0.error = Self.nonEmpty(result.error).map { tr($0) } ?? tr("This account needs attention on its own page.")
                 }
                 return .failed
             default:
-                let message = Self.nonEmpty(result.error) ?? "Reply error."
+                let message = Self.nonEmpty(result.error) ?? tr("Reply error.")
                 updateMessage(messageID, context: context, persist: true) {
                     // The poll script's own timeout wording (95 s with no
                     // reply, 20 s unsent) is a timeout, not a generic
                     // failure. Partial text, if any was ever read, stays
                     // on the message.
                     $0.status = Self.isTimeoutMessage(message) ? .timedOut : .failed
-                    $0.error = message
+                    $0.error = tr(message)
                 }
                 return .failed
             }
@@ -1472,8 +1472,8 @@ final class GroupChatEngine: ObservableObject {
         updateMessage(messageID, context: context, persist: true) {
             $0.status = .timedOut
             $0.error = lastRealText.isEmpty
-                ? "No reply after 5 minutes. The prompt was sent — open the account to check the chat."
-                : "Still working after 5 minutes, so this may be a partial reply. Open the account to see the rest."
+                ? tr("No reply after 5 minutes. The prompt was sent — open the account to check the chat.")
+                : tr("Still working after 5 minutes, so this may be a partial reply. Open the account to see the rest.")
         }
         return .failed
     }

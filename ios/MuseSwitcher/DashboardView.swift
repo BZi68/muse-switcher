@@ -133,7 +133,7 @@ struct DashboardView: View {
         }
         .confirmationDialog(tr("Delete account?"), isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             if let account = pendingDeletion {
-                Button("Delete \(account.name)", role: .destructive) {
+                Button(L("Delete \(account.name)", "", "删除 \(account.name)"), role: .destructive) {
                     deleteMuseAccount(account, from: store)
                     pendingDeletion = nil
                 }
@@ -144,7 +144,7 @@ struct DashboardView: View {
         } message: {
             Text(tr("The account, its saved session cookies and its quota are removed from this iPhone. This cannot be undone."))
         }
-        .confirmationDialog("Auto-approve for \(pendingAutoApprove?.name ?? "account")?", isPresented: $showAutoApproveConfirmation, titleVisibility: .visible) {
+        .confirmationDialog(L("Auto-approve for \(pendingAutoApprove?.name ?? "account")?", "", "为 \(pendingAutoApprove?.name ?? "账号") 开启自动批准？"), isPresented: $showAutoApproveConfirmation, titleVisibility: .visible) {
             if let account = pendingAutoApprove {
                 Button(tr("Filtered — danger cards stay manual")) {
                     store.setAutoApprove(id: account.id, enabled: true, full: false)
@@ -179,10 +179,10 @@ struct DashboardView: View {
                     .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(AppTheme.heroGradient))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Update v\(update.version) available")
+                    Text(L("Update v\(update.version) available", "", "有更新 v\(update.version) 可用"))
                         .font(.headline)
                         .foregroundStyle(.primary)
-                    Text("You have v\(updateChecker.currentVersion ?? "—"). On iOS the new version still installs via Sideloadly, AltStore or Xcode.")
+                    Text(L("You have v\(updateChecker.currentVersion ?? "—"). On iOS the new version still installs via Sideloadly, AltStore or Xcode.", "", "你当前是 v\(updateChecker.currentVersion ?? "—")。在 iOS 上，新版本仍需通过 Sideloadly、AltStore 或 Xcode 安装。"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
@@ -200,7 +200,7 @@ struct DashboardView: View {
                     UIApplication.shared.open(update.releaseURL)
                 }
                 .buttonStyle(.borderedProminent)
-                .accessibilityHint("Opens the v\(update.version) release page in Safari")
+                .accessibilityHint(L("Opens the v\(update.version) release page in Safari", "", "在 Safari 中打开 v\(update.version) 的发布页面"))
             }
         }
         .padding(16)
@@ -239,7 +239,7 @@ struct DashboardView: View {
                         Text(tr("Most quota left"))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color.white.opacity(0.85))
-                        Text("\(best.account.name) — \(best.remaining)% left")
+                        Text(L("\(best.account.name) — \(best.remaining)% left", "", "\(best.account.name) — 剩余 \(best.remaining)%"))
                             .font(.headline)
                             .lineLimit(1)
                     }
@@ -309,13 +309,13 @@ struct DashboardView: View {
     }
 
     private var accountCountText: String {
-        store.accounts.count == 1 ? "1 account" : "\(store.accounts.count) accounts"
+        store.accounts.count == 1 ? tr("1 account") : L("\(store.accounts.count) accounts", "", "\(store.accounts.count) 个账号")
     }
 
     private var summarySubtitle: String {
         let loggedIn = store.accounts.filter { $0.isLoggedIn }.count
         let checked = store.accounts.filter { quota.snapshots[$0.id] != nil }.count
-        return "\(loggedIn) logged in · \(checked) quota checked"
+        return L("\(loggedIn) logged in · \(checked) quota checked", "", "\(loggedIn) 个已登录 · \(checked) 个已检查额度")
     }
 
     /// The account with the most plan quota left, among checked accounts
@@ -362,8 +362,8 @@ struct DashboardView: View {
                         .font(.headline)
                         .foregroundStyle(.primary)
                     Text(teamCount == 0
-                         ? "One Room per team, an orchestrator, and a shared task board."
-                         : "\(teamCount) \(teamCount == 1 ? "team" : "teams") · \(openTaskCount) open \(openTaskCount == 1 ? "task" : "tasks")")
+                         ? tr("One Room per team, an orchestrator, and a shared task board.")
+                         : L("\(teamCount) \(teamCount == 1 ? "team" : "teams") · \(openTaskCount) open \(openTaskCount == 1 ? "task" : "tasks")", "", "\(teamCount) 个团队 · \(openTaskCount) 个未完成任务"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
@@ -501,7 +501,7 @@ struct DashboardView: View {
                     .font(.title3.weight(.bold))
                 Text(filteredAccounts.count == store.accounts.count
                     ? "\(store.accounts.count)"
-                    : "\(filteredAccounts.count) of \(store.accounts.count)")
+                    : L("\(filteredAccounts.count) of \(store.accounts.count)", "", "\(filteredAccounts.count) / \(store.accounts.count)"))
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
@@ -541,9 +541,9 @@ struct DashboardView: View {
 
             if filteredAccounts.isEmpty {
                 VStack(spacing: 6) {
-                    Text("No accounts match \"\(accountSearch)\"")
+                    Text(L("No accounts match \"\(accountSearch)\"", "", "没有与“\(accountSearch)”匹配的账号"))
                         .font(.subheadline.weight(.semibold))
-                    Text("Try a different name or email, or clear the search to see all \(store.accounts.count) accounts.")
+                    Text(L("Try a different name or email, or clear the search to see all \(store.accounts.count) accounts.", "", "试试其他名称或邮箱，或清除搜索以查看全部 \(store.accounts.count) 个账号。"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -599,7 +599,7 @@ struct DashboardView: View {
                             .font(.headline)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
-                        Text(account.email ?? (account.isLoggedIn ? "Logged in" : "Not logged in"))
+                        Text(account.email ?? (account.isLoggedIn ? tr("Logged in") : tr("Not logged in")))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -615,8 +615,8 @@ struct DashboardView: View {
                                         ? Color.indigo.opacity(0.12)
                                         : Color(uiColor: .secondarySystemFill)))
                                 .accessibilityLabel(proxy.enabled
-                                    ? "Dedicated proxy on, \(proxy.type.label), \(proxy.host) port \(proxy.port)"
-                                    : "Proxy configured but off")
+                                    ? L("Dedicated proxy on, \(proxy.type.label), \(proxy.host) port \(proxy.port)", "", "专用代理已开启，\(proxy.type.label)，\(proxy.host) 端口 \(proxy.port)")
+                                    : tr("Proxy configured but off"))
                         }
                     }
                     Spacer(minLength: 8)
@@ -631,7 +631,7 @@ struct DashboardView: View {
                 }
 
                 if account.autoApprove {
-                    Label("Auto-approve \(account.autoApproveModeLabel) — tool Allow buttons are clicked automatically", systemImage: "checkmark.shield.fill")
+                    Label(L("Auto-approve \(account.autoApproveModeLabel) — tool Allow buttons are clicked automatically", "", "自动批准 \(account.autoApproveModeLabel) — 工具的 Allow 按钮会被自动点击"), systemImage: "checkmark.shield.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.orange)
                 }
@@ -672,7 +672,7 @@ struct DashboardView: View {
                 Button {
                     store.setAutoApprove(id: account.id, enabled: false)
                 } label: {
-                    Label("Turn off auto-approve (\(account.autoApproveModeLabel))", systemImage: "checkmark.shield")
+                    Label(L("Turn off auto-approve (\(account.autoApproveModeLabel))", "", "关闭自动批准（\(account.autoApproveModeLabel)）"), systemImage: "checkmark.shield")
                 }
                 Button {
                     pendingAutoApprove = account
@@ -710,13 +710,13 @@ struct DashboardView: View {
                 )
                 if snapshot.extraLabel != nil || snapshot.extraValue != nil {
                     QuotaMeter(
-                        label: snapshot.extraLabel ?? "Additional tokens",
+                        label: snapshot.extraLabel ?? tr("Additional tokens"),
                         value: snapshot.extraValue ?? "",
                         subtext: snapshot.extraSubtext,
                         remainingPercent: snapshot.displayExtraRemainingPercent
                     )
                 }
-                Label("Checked \(AppTheme.relativeText(for: snapshot.checkedAt))", systemImage: "clock")
+                Label(L("Checked \(AppTheme.relativeText(for: snapshot.checkedAt))", "", "检查于 \(AppTheme.relativeText(for: snapshot.checkedAt))"), systemImage: "clock")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -740,7 +740,7 @@ struct DashboardView: View {
 
     private func lastOpenedText(_ account: MuseAccount) -> String {
         guard let date = account.lastOpenedAt else { return "" }
-        return " · last opened " + AppTheme.relativeText(for: date)
+        return L(" · last opened \(AppTheme.relativeText(for: date))", "", " · 上次打开于 \(AppTheme.relativeText(for: date))")
     }
 
     // MARK: - Empty state
@@ -859,7 +859,7 @@ struct DashboardView: View {
                             .frame(width: 36, height: 36)
                             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.green))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(updateChecker.isChecking ? "Checking for updates…" : "Check for updates")
+                            Text(updateChecker.isChecking ? tr("Checking for updates…") : tr("Check for updates"))
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
                             Text("Muse Switcher v\(updateChecker.currentVersion ?? "—")")
@@ -908,8 +908,8 @@ struct DashboardView: View {
 
             VStack(spacing: 0) {
                 backupRow(
-                    title: "Export all cookies",
-                    subtitle: "Plain cookies backup (JSON)",
+                    title: tr("Export all cookies"),
+                    subtitle: tr("Plain cookies backup (JSON)"),
                     systemImage: "square.and.arrow.up",
                     tint: .blue
                 ) {
@@ -918,8 +918,8 @@ struct DashboardView: View {
                 Divider()
                     .padding(.leading, 48)
                 backupRow(
-                    title: "Import backup",
-                    subtitle: "Same format as the Mac app",
+                    title: tr("Import backup"),
+                    subtitle: tr("Same format as the Mac app"),
                     systemImage: "square.and.arrow.down",
                     tint: .indigo
                 ) {
@@ -973,7 +973,7 @@ struct DashboardView: View {
             try data.write(to: url)
             activeSheet = .share(url)
         } catch {
-            alertMessage = "Could not write the backup file."
+            alertMessage = tr("Could not write the backup file.")
             showAlert = true
         }
     }
@@ -983,19 +983,19 @@ struct DashboardView: View {
         case .success(let urls):
             guard let url = urls.first else { return }
             guard url.startAccessingSecurityScopedResource() else {
-                alertMessage = "Could not access the selected file."
+                alertMessage = tr("Could not access the selected file.")
                 showAlert = true
                 return
             }
             defer { url.stopAccessingSecurityScopedResource() }
             guard let data = try? Data(contentsOf: url) else {
-                alertMessage = "Could not read the selected file."
+                alertMessage = tr("Could not read the selected file.")
                 showAlert = true
                 return
             }
             let imported = CookieSync.importData(data, existing: store.accounts)
             guard !imported.added.isEmpty || imported.skipped > 0 else {
-                alertMessage = "This file does not look like a Muse Switcher backup."
+                alertMessage = tr("This file does not look like a Muse Switcher backup.")
                 showAlert = true
                 return
             }
@@ -1003,10 +1003,10 @@ struct DashboardView: View {
                 store.addAccount(name: account.name, email: account.email, cookies: account.cookies)
             }
             let totalCookies = imported.added.reduce(0) { $0 + $1.cookieCount }
-            alertMessage = "Imported \(imported.added.count) account(s) with \(totalCookies) cookies, skipped \(imported.skipped) duplicate(s)."
+            alertMessage = L("Imported \(imported.added.count) account(s) with \(totalCookies) cookies, skipped \(imported.skipped) duplicate(s).", "", "已导入 \(imported.added.count) 个账号，共 \(totalCookies) 个 Cookie，跳过 \(imported.skipped) 个重复项。")
             showAlert = true
         case .failure:
-            alertMessage = "Could not read the selected file."
+            alertMessage = tr("Could not read the selected file.")
             showAlert = true
         }
     }
@@ -1098,23 +1098,23 @@ struct ManageAccountsView: View {
                     accountList
                 }
             }
-            .navigationTitle(isSelecting ? "Select accounts" : "Manage accounts")
+            .navigationTitle(isSelecting ? tr("Select accounts") : tr("Manage accounts"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     if isSelecting {
-                        Button(allSelected ? "Deselect All" : "Select All") {
+                        Button(allSelected ? tr("Deselect All") : tr("Select All")) {
                             toggleSelectAll()
                         }
                         .disabled(store.accounts.isEmpty)
                     } else if !store.accounts.isEmpty {
-                        Button(isEditing ? "Done" : "Edit") {
+                        Button(isEditing ? tr("Done") : tr("Edit")) {
                             withAnimation {
                                 editMode = isEditing ? .inactive : .active
                             }
                         }
                         .font(.body.weight(isEditing ? .semibold : .regular))
-                        .accessibilityHint(isEditing ? "Stops reordering" : "Shows drag handles to reorder accounts")
+                        .accessibilityHint(isEditing ? tr("Stops reordering") : tr("Shows drag handles to reorder accounts"))
                     }
                 }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -1195,9 +1195,9 @@ struct ManageAccountsView: View {
 
     private var footerText: String {
         if isSelecting {
-            return "Tap accounts to select them, then Delete. Select All picks every account in this list."
+            return tr("Tap accounts to select them, then Delete. Select All picks every account in this list.")
         }
-        return "Tap Edit, then drag the handles to change the order accounts appear in on the dashboard and in the switcher. Tap Select to delete several accounts at once."
+        return tr("Tap Edit, then drag the handles to change the order accounts appear in on the dashboard and in the switcher. Tap Select to delete several accounts at once.")
     }
 
     private var emptyState: some View {
@@ -1245,7 +1245,7 @@ struct ManageAccountsView: View {
                     .font(.title3)
                     .foregroundStyle(.secondary)
             }
-            .accessibilityLabel("Actions for \(account.name)")
+            .accessibilityLabel(L("Actions for \(account.name)", "", "\(account.name) 的操作"))
         }
         .padding(.vertical, 2)
     }
@@ -1274,9 +1274,9 @@ struct ManageAccountsView: View {
                 : Color(uiColor: .secondarySystemGroupedBackground)
         )
         .accessibilityLabel("\(account.name), \(subtitle(for: account))")
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        .accessibilityValue(isSelected ? tr("Selected") : tr("Not selected"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityHint(isSelected ? "Tap to deselect" : "Tap to select for deletion")
+        .accessibilityHint(isSelected ? tr("Tap to deselect") : tr("Tap to select for deletion"))
     }
 
     private func accountText(_ account: MuseAccount) -> some View {
@@ -1290,11 +1290,11 @@ struct ManageAccountsView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             if account.autoApprove {
-                Text("Auto-approve \(account.autoApproveModeLabel)")
+                Text(L("Auto-approve \(account.autoApproveModeLabel)", "", "自动批准 \(account.autoApproveModeLabel)"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.orange)
             }
-            Text("\(account.cookieCount) cookies")
+            Text(L("\(account.cookieCount) cookies", "", "\(account.cookieCount) 个 Cookie"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let proxy = account.proxy {
@@ -1307,7 +1307,7 @@ struct ManageAccountsView: View {
     }
 
     private func subtitle(for account: MuseAccount) -> String {
-        account.email ?? (account.isLoggedIn ? "Logged in" : "Not logged in")
+        account.email ?? (account.isLoggedIn ? tr("Logged in") : tr("Not logged in"))
     }
 
     // MARK: - Select mode
@@ -1340,15 +1340,15 @@ struct ManageAccountsView: View {
                         requestDeletion(.selected(accounts))
                     }
                 } label: {
-                    Label("Delete (\(selectedAccounts.count))", systemImage: "trash")
+                    Label(L("Delete (\(selectedAccounts.count))", "", "删除（\(selectedAccounts.count)）"), systemImage: "trash")
                         .font(.body.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
                 .disabled(selectedAccounts.isEmpty)
                 .accessibilityLabel(selectedAccounts.isEmpty
-                    ? "Delete, nothing selected"
-                    : "Delete \(selectedAccounts.count) selected accounts")
+                    ? tr("Delete, nothing selected")
+                    : L("Delete \(selectedAccounts.count) selected accounts", "", "删除已选的 \(selectedAccounts.count) 个账号"))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -1358,8 +1358,8 @@ struct ManageAccountsView: View {
 
     private var selectedCountText: String {
         let count = selectedAccounts.count
-        if count == 0 { return "None selected" }
-        return "\(count) of \(store.accounts.count) selected"
+        if count == 0 { return tr("None selected") }
+        return L("\(count) of \(store.accounts.count) selected", "", "已选 \(count) 个，共 \(store.accounts.count) 个")
     }
 
     private func beginSelecting() {
@@ -1413,25 +1413,25 @@ struct ManageAccountsView: View {
     }
 
     private var deletionDialogTitle: String {
-        guard let request = deletionRequest else { return "Delete account?" }
+        guard let request = deletionRequest else { return tr("Delete account?") }
         switch request {
         case .single:
-            return "Delete account?"
+            return tr("Delete account?")
         case .selected(let accounts):
             return accounts.count == 1
-                ? "Delete 1 account?"
-                : "Delete \(accounts.count) accounts?"
+                ? tr("Delete 1 account?")
+                : L("Delete \(accounts.count) accounts?", "", "删除 \(accounts.count) 个账号？")
         }
     }
 
     private func deletionButtonTitle(for request: DeletionRequest) -> String {
         switch request {
         case .single(let account):
-            return "Delete \(account.name)"
+            return L("Delete \(account.name)", "", "删除 \(account.name)")
         case .selected(let accounts):
             return accounts.count == 1
-                ? "Delete 1 account"
-                : "Delete \(accounts.count) accounts"
+                ? tr("Delete 1 account")
+                : L("Delete \(accounts.count) accounts", "", "删除 \(accounts.count) 个账号")
         }
     }
 
@@ -1439,7 +1439,7 @@ struct ManageAccountsView: View {
         guard let request = deletionRequest else { return "" }
         switch request {
         case .single:
-            return "The account, its saved session cookies and its quota are removed from this iPhone. This cannot be undone."
+            return tr("The account, its saved session cookies and its quota are removed from this iPhone. This cannot be undone.")
         case .selected(let accounts):
             return selectedDeletionMessage(names: accounts.map { $0.name })
         }
@@ -1453,12 +1453,12 @@ private func accountNamesSummary(_ names: [String]) -> String {
     if names.isEmpty { return "" }
     if names.count > 5 {
         let shown = Array(names.prefix(5))
-        return shown.joined(separator: ", ") + " and \(names.count - 5) more"
+        return L("\(shown.joined(separator: ", ")) and \(names.count - 5) more", "", "\(shown.joined(separator: "、")) 和另外 \(names.count - 5) 个")
     }
     if names.count == 1 { return names[0] }
-    if names.count == 2 { return names[0] + " and " + names[1] }
+    if names.count == 2 { return L("\(names[0]) and \(names[1])", "", "\(names[0]) 和 \(names[1])") }
     let head = Array(names.dropLast())
-    return head.joined(separator: ", ") + ", and " + (names.last ?? "")
+    return L("\(head.joined(separator: ", ")), and \(names.last ?? "")", "", "\(head.joined(separator: "、")) 和 \(names.last ?? "")")
 }
 
 /// Confirmation body for a Select-mode delete: who is going away, by name,
@@ -1466,9 +1466,9 @@ private func accountNamesSummary(_ names: [String]) -> String {
 private func selectedDeletionMessage(names: [String]) -> String {
     let summary = accountNamesSummary(names)
     if names.count == 1 {
-        return "\(summary) and its saved session cookies and quota are removed from this iPhone. This cannot be undone."
+        return L("\(summary) and its saved session cookies and quota are removed from this iPhone. This cannot be undone.", "", "\(summary) 及其保存的会话 Cookie 和额度将从这台 iPhone 上移除。此操作无法撤销。")
     }
-    return "\(summary) — these \(names.count) accounts, their saved session cookies and quota are removed from this iPhone. This cannot be undone."
+    return L("\(summary) — these \(names.count) accounts, their saved session cookies and quota are removed from this iPhone. This cannot be undone.", "", "\(summary) — 这 \(names.count) 个账号及其保存的会话 Cookie 和额度将从这台 iPhone 上移除。此操作无法撤销。")
 }
 
 // MARK: - Rename
@@ -1597,7 +1597,7 @@ struct ProxySettingsView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     SecureField(
-                        hasSavedPassword ? "Password (saved — leave blank to keep)" : "Password (optional)",
+                        hasSavedPassword ? tr("Password (saved — leave blank to keep)") : tr("Password (optional)"),
                         text: $password)
                         .textContentType(.password)
                 } header: {
@@ -1660,7 +1660,7 @@ struct ProxySettingsView: View {
                     }
                 }
             }
-            .navigationTitle("Proxy — \(account.name)")
+            .navigationTitle(L("Proxy — \(account.name)", "", "代理 — \(account.name)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1701,11 +1701,11 @@ struct ProxySettingsView: View {
             return nil
         }
         if trimmedHost.isEmpty {
-            errorMessage = "Enter the proxy host — the address your provider gave you, like gate.example.com or 203.0.113.10."
+            errorMessage = tr("Enter the proxy host — the address your provider gave you, like gate.example.com or 203.0.113.10.")
             return nil
         }
         guard let port = Int(portText.trimmingCharacters(in: .whitespaces)) else {
-            errorMessage = "The port must be a number between 1 and 65535, like 8080 or 1080."
+            errorMessage = tr("The port must be a number between 1 and 65535, like 8080 or 1080.")
             return nil
         }
         if let problem = AccountProxySettings.validate(
@@ -1715,11 +1715,11 @@ struct ProxySettingsView: View {
             return nil
         }
         if trimmedUsername.isEmpty && !password.isEmpty {
-            errorMessage = "You typed a password but no username. Fill in both, or clear both if your provider whitelists your IP."
+            errorMessage = tr("You typed a password but no username. Fill in both, or clear both if your provider whitelists your IP.")
             return nil
         }
         if !trimmedUsername.isEmpty && password.isEmpty && !hasSavedPassword {
-            errorMessage = "You typed a username but no password. Fill in both, or clear both if your provider whitelists your IP."
+            errorMessage = tr("You typed a username but no password. Fill in both, or clear both if your provider whitelists your IP.")
             return nil
         }
         return AccountProxySettings(
@@ -1751,7 +1751,7 @@ struct ProxySettingsView: View {
         if saved {
             dismiss()
         } else {
-            errorMessage = "The password could not be saved to the Keychain, so nothing was changed. Unlock the iPhone and try again."
+            errorMessage = tr("The password could not be saved to the Keychain, so nothing was changed. Unlock the iPhone and try again.")
         }
     }
 
@@ -1759,14 +1759,14 @@ struct ProxySettingsView: View {
         if store.updateProxy(id: account.id, settings: nil, passwordChange: .remove) {
             dismiss()
         } else {
-            errorMessage = "The proxy could not be removed. Try again."
+            errorMessage = tr("The proxy could not be removed. Try again.")
         }
     }
 
     private func fillFromPaste() {
         errorMessage = nil
         guard let parsed = AccountProxySettings.parse(pasteText) else {
-            errorMessage = "That does not look like a proxy address. Use protocol://user:pass@host:port (protocol is http or socks5) or host:port:user:pass — the tutorial shows examples."
+            errorMessage = tr("That does not look like a proxy address. Use protocol://user:pass@host:port (protocol is http or socks5) or host:port:user:pass — the tutorial shows examples.")
             return
         }
         enabled = true
@@ -1776,7 +1776,7 @@ struct ProxySettingsView: View {
         username = parsed.settings.username ?? ""
         password = parsed.password ?? ""
         pasteText = ""
-        testMessage = "Filled in. Test the connection, then Save."
+        testMessage = tr("Filled in. Test the connection, then Save.")
     }
 
     private func testConnection() {
@@ -1976,9 +1976,9 @@ final class UpdateChecker: ObservableObject {
             if manual {
                 manualCheckFailed = false
                 if let update = availableUpdate {
-                    manualCheckMessage = "Update v\(update.version) available — see the banner at the top."
+                    manualCheckMessage = L("Update v\(update.version) available — see the banner at the top.", "", "有更新 v\(update.version) 可用 — 请查看顶部的横幅。")
                 } else {
-                    manualCheckMessage = "You're on the latest version (\(current))."
+                    manualCheckMessage = L("You're on the latest version (\(current)).", "", "你已在使用最新版本（\(current)）。")
                 }
             }
         } catch {
@@ -1996,7 +1996,7 @@ final class UpdateChecker: ObservableObject {
     private func reportManualFailure(manual: Bool) {
         guard manual else { return }
         manualCheckFailed = true
-        manualCheckMessage = "Couldn't check for updates. Check your connection and try again."
+        manualCheckMessage = tr("Couldn't check for updates. Check your connection and try again.")
     }
 
     /// The update to show, or nil when it is not newer than this build

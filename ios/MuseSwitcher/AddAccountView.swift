@@ -245,7 +245,7 @@ struct AddAccountView: View {
         let text = proxyURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return .none }
         guard let parsed = AccountProxySettings.parse(text) else {
-            errorMessage = "That proxy address does not look right. Use protocol://user:pass@host:port (protocol is http or socks5) or host:port:user:pass — or clear the field to use your normal connection."
+            errorMessage = tr("That proxy address does not look right. Use protocol://user:pass@host:port (protocol is http or socks5) or host:port:user:pass — or clear the field to use your normal connection.")
             showError = true
             return .invalid
         }
@@ -256,7 +256,7 @@ struct AddAccountView: View {
 
     private func accountName() -> String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? "Account \(store.accounts.count + 1)" : trimmed
+        return trimmed.isEmpty ? L("Account \(store.accounts.count + 1)", "", "账号 \(store.accounts.count + 1)") : trimmed
     }
 
     private func createLoginAccount() {
@@ -281,7 +281,7 @@ struct AddAccountView: View {
     private func importPastedCookies() {
         let cookies = CookieSync.parseCookieInput(importText)
         guard !cookies.isEmpty else {
-            errorMessage = "No cookies found. Paste a JSON array, Netscape cookies.txt, or a raw Cookie header."
+            errorMessage = tr("No cookies found. Paste a JSON array, Netscape cookies.txt, or a raw Cookie header.")
             showError = true
             return
         }
@@ -308,13 +308,13 @@ struct AddAccountView: View {
         case .success(let urls):
             guard let url = urls.first else { return }
             guard url.startAccessingSecurityScopedResource() else {
-                errorMessage = "Could not access the selected file."
+                errorMessage = tr("Could not access the selected file.")
                 showError = true
                 return
             }
             defer { url.stopAccessingSecurityScopedResource() }
             guard let data = try? Data(contentsOf: url) else {
-                errorMessage = "Could not read the selected file."
+                errorMessage = tr("Could not read the selected file.")
                 showError = true
                 return
             }
@@ -350,10 +350,10 @@ struct AddAccountView: View {
                     return
                 }
             }
-            errorMessage = "No cookies found in this file."
+            errorMessage = tr("No cookies found in this file.")
             showError = true
         case .failure:
-            errorMessage = "Could not read the selected file."
+            errorMessage = tr("Could not read the selected file.")
             showError = true
         }
     }

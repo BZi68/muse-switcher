@@ -266,7 +266,7 @@ struct ContentView: View {
                 .id(id)
         } else if store.account(id: id) != nil {
             // Path arrived before the web view was prepared; prepare it now.
-            ProgressView("Opening account…")
+            ProgressView(tr("Opening account…"))
                 .onAppear { applySelection(.account(id)) }
         } else {
             // The account was deleted while its screen was on the stack.
@@ -379,7 +379,7 @@ struct AccountScreenView: View {
                             Button {
                                 store.setAutoApprove(id: account.id, enabled: false)
                             } label: {
-                                Label("Auto-approve \(autoApproveFull ? "Full" : "Filtered") — turn off", systemImage: "checkmark.shield.fill")
+                                Label(L("Auto-approve \(autoApproveFull ? "Full" : "Filtered") — turn off", "", "自动批准（\(autoApproveFull ? "全部" : "过滤")）— 关闭"), systemImage: "checkmark.shield.fill")
                             }
                             Button {
                                 showAutoApproveConfirmation = true
@@ -407,7 +407,7 @@ struct AccountScreenView: View {
             .sheet(isPresented: $showSwitcher) {
                 AccountSwitcherView(currentAccountID: account.id)
             }
-            .confirmationDialog("Auto-approve for \(account.name)?", isPresented: $showAutoApproveConfirmation, titleVisibility: .visible) {
+            .confirmationDialog(L("Auto-approve for \(account.name)?", "", "为 \(account.name) 开启自动批准？"), isPresented: $showAutoApproveConfirmation, titleVisibility: .visible) {
                 Button(tr("Filtered — danger cards stay manual")) {
                     store.setAutoApprove(id: account.id, enabled: true, full: false)
                 }
@@ -457,16 +457,16 @@ struct AccountScreenView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Switch account, currently \(account.name)")
-        .accessibilityHint(quotaPillText ?? "Quota not checked yet")
+        .accessibilityLabel(L("Switch account, currently \(account.name)", "", "切换账号，当前账号为 \(account.name)"))
+        .accessibilityHint(quotaPillText ?? tr("Quota not checked yet"))
     }
 
     private var quotaPillText: String? {
         guard let snapshot = quota.snapshots[account.id] else { return nil }
         if let remaining = snapshot.displayPlanRemainingPercent {
-            return "\(remaining)% left"
+            return L("\(remaining)% left", "", "剩余 \(remaining)%")
         }
-        return snapshot.planValue.isEmpty ? nil : snapshot.planValue
+        return snapshot.planValue.isEmpty ? nil : trQuota(snapshot.planValue)
     }
 
     private var quotaPillColor: Color {
@@ -496,7 +496,7 @@ struct PopupWebView: View {
     var body: some View {
         NavigationStack {
             MuseWebView(webView: popup)
-                .navigationTitle(webViewManager.popupHost ?? "Sign in")
+                .navigationTitle(webViewManager.popupHost ?? tr("Sign in"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -588,7 +588,7 @@ struct AccountSwitcherView: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text(account.email ?? (account.isLoggedIn ? "Logged in" : "Not logged in"))
+                    Text(account.email ?? (account.isLoggedIn ? tr("Logged in") : tr("Not logged in")))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

@@ -66,8 +66,8 @@ enum GroupWorkflowMode: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .parallel: return L("Parallel", "Parallel", "Parallel")
-        case .review: return L("Review", "Review", "Review")
+        case .parallel: return L("Parallel", "Parallel", "并行")
+        case .review: return L("Review", "Review", "评审")
         case .a2aRelay: return L("A2A relay", "Relay A2A", "A2A 中继")
         case .room: return L("Room", "Room", "房间")
         }

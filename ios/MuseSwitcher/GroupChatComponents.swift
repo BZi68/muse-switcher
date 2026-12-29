@@ -92,7 +92,7 @@ struct GroupStatusPill: View {
             .padding(.vertical, 4)
             .background(Capsule().fill(color.opacity(0.13)))
             .fixedSize()
-            .accessibilityLabel("Status: \(status.label)")
+            .accessibilityLabel(L("Status: \(status.label)", "", "状态：\(status.label)"))
     }
 
     private var color: Color {

@@ -35,6 +35,11 @@ enum AppTheme {
     static func relativeText(for date: Date) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .short
+        switch Lang.code {
+        case "zh": formatter.locale = Locale(identifier: "zh_CN")
+        case "id": formatter.locale = Locale(identifier: "id_ID")
+        default: formatter.locale = Locale(identifier: "en_US")
+        }
         return formatter.localizedString(for: date, relativeTo: Date())
     }
 }
@@ -175,17 +180,17 @@ struct QuotaMeter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(label)
+                Text(trQuota(label))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if let remaining = remainingPercent {
-                    Text("\(remaining)% left")
+                    Text(L("\(remaining)% left", "", "剩余 \(remaining)%"))
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(AppTheme.quotaColor(remainingPercent: remaining))
                         .monospacedDigit()
                 } else if !value.isEmpty {
-                    Text(value)
+                    Text(trQuota(value))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.trailing)
@@ -209,12 +214,12 @@ struct QuotaMeter: View {
         var parts: [String] = []
         let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if remainingPercent != nil, !trimmedValue.isEmpty {
-            parts.append(trimmedValue)
+            parts.append(trQuota(trimmedValue))
         }
         if let subtext = subtext {
             let trimmedSubtext = subtext.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedSubtext.isEmpty {
-                parts.append(trimmedSubtext)
+                parts.append(trQuota(trimmedSubtext))
             }
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
@@ -230,7 +235,7 @@ struct QuotaMiniReadout: View {
         if let snapshot = snapshot {
             if let remaining = snapshot.displayPlanRemainingPercent {
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text("\(remaining)% left")
+                    Text(L("\(remaining)% left", "", "剩余 \(remaining)%"))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(AppTheme.quotaColor(remainingPercent: remaining))
                         .monospacedDigit()
@@ -238,7 +243,7 @@ struct QuotaMiniReadout: View {
                         .frame(width: 64)
                 }
             } else {
-                Text(snapshot.planValue)
+                Text(trQuota(snapshot.planValue))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.trailing)

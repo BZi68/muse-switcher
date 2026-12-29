@@ -24,4 +24,4 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload ios-2.1.1-launchscreen-fix dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release create ios-2.1.1-zh-complete dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 简体中文补全" --notes "补全简体中文翻译（备份/自动批准/教程/群聊/团队/额度等界面英文全部汉化），含启动屏修复。未签名 IPA，自签安装。" || gh release upload ios-2.1.1-zh-complete dist/* --clobber --repo "$GITHUB_REPOSITORY"
