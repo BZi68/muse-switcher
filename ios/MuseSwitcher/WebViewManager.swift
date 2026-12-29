@@ -30,32 +30,65 @@ final class WebViewManager: ObservableObject {
     static let desktopUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15"
 
 
-    /// Page zoom is locked OFF, by user request and because it was the
-    /// real cause of the "keyboard jump": iOS auto-zooms ~2x when a
-    /// focused input's font is under 16px, so tapping the composer
-    /// magnified the whole desktop page and shoved it around, and
-    /// pinch/double-tap could leave it zoomed. Three layers, because
-    /// each alone leaks: viewport meta (user-scalable=no stops the
-    /// input-focus auto-zoom), scroll-view zoom scales pinned to 1
-    /// (stops pinch), and the pinch/double-tap recognizers disabled.
-    /// contentInsetAdjustmentBehavior .never also stops UIKit from
-    /// re-insetting the scroll view for the keyboard/safe area behind
-    /// SwiftUI's back — the page handles its own layout.
+    /// Page zoom is locked OFF, by user request and because it is the
+    /// "keyboard jump": tapping the composer magnifies the whole
+    /// desktop page ~2x.
+    ///
+    /// Why the previous fix (viewport meta + scroll-view zoom pinned
+    /// to 1 + gestures off) did NOT stop it on device: this web view
+    /// runs preferredContentMode .desktop, and in desktop content
+    /// mode WebKit IGNORES the viewport meta entirely (that is the
+    /// point of desktop mode: lay out at desktop width, shrink to
+    /// fit). So user-scalable=no / maximum-scale=1 never reached the
+    /// focus-zoom logic, allowScaling stayed true, and pinning
+    /// minimum/maximumZoomScale to 1 was overwritten by WebKit on
+    /// every navigation/layout (and 1 is not even the fit scale of a
+    /// desktop page on a phone, which is ~0.4).
+    ///
+    /// WebKit's focus zoom (_zoomToFocusRect): target scale =
+    /// clamp(16 / focusedFontSize, minScale, maxScale), applied when
+    /// it differs from the current scale by >10%. On a desktop page
+    /// shrunk to ~0.4, even a 16px composer targets scale 1.0 — a
+    /// ~2.5x magnification. Two layers that actually reach it:
+    ///
+    /// 1. JS: raise every editable's font-size to 16 / fitScale
+    ///    (computed from visualViewport.scale before any zoom), so
+    ///    the target scale is <= the current fit scale and WebKit
+    ///    skips the zoom. Side effect: composer text renders at a
+    ///    readable ~16pt on screen instead of ~6pt.
+    /// 2. Native ZoomGuard: KVO on the scroll view's zoomScale /
+    ///    min / max. The baseline is the fit scale captured after
+    ///    each navigation finishes; any deviation (focus zoom is
+    ///    the only zoom left — pinch/double-tap are disabled) is
+    ///    snapped straight back and min/max re-pinned to baseline,
+    ///    undoing WebKit's resets.
+    /// The viewport meta stays for popup/mobile pages where it IS
+    /// honoured. contentInsetAdjustmentBehavior .never stops UIKit
+    /// re-insetting for the keyboard behind SwiftUI's back.
     static let viewportLockScript = """
-    (function(){function fix(){var m=document.querySelector('meta[name="viewport"]');
+    (function(){if(window.__museZoomLock)return;window.__museZoomLock=1;
+    var fitScale=0;
+    function fix(){var m=document.querySelector('meta[name="viewport"]');
     if(!m){m=document.createElement('meta');m.name='viewport';
     (document.head||document.documentElement).appendChild(m);}
     var c='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
-    if(m.getAttribute('content')!==c)m.setAttribute('content',c);}
+    if(m.getAttribute('content')!==c)m.setAttribute('content',c);
+    var s=(window.visualViewport&&visualViewport.scale)||1;
+    if(s>0&&(!fitScale||s<fitScale))fitScale=s;
+    var need=Math.min(56,Math.max(16,Math.ceil(16/Math.max(fitScale||1,0.2)*1.08)));
+    var st=document.getElementById('__museZoomLockStyle');
+    if(!st){st=document.createElement('style');st.id='__museZoomLockStyle';
+    (document.head||document.documentElement).appendChild(st);}
+    var css='input,textarea,select,[contenteditable="true"],[role="textbox"]{font-size:'+need+'px !important;}';
+    if(st.textContent!==css)st.textContent=css;}
     fix();document.addEventListener('DOMContentLoaded',fix);
+    window.addEventListener('load',fix);
+    var n=0,t=setInterval(function(){fix();if(++n>20)clearInterval(t);},500);
     if(document.head){new MutationObserver(fix).observe(document.head,{childList:true});}})();
     """
 
     static func lockZoom(_ webView: WKWebView) {
         let scroll = webView.scrollView
-        scroll.minimumZoomScale = 1
-        scroll.maximumZoomScale = 1
-        if scroll.zoomScale != 1 { scroll.setZoomScale(1, animated: false) }
         scroll.pinchGestureRecognizer?.isEnabled = false
         scroll.contentInsetAdjustmentBehavior = .never
         for recognizer in scroll.gestureRecognizers ?? [] {
@@ -64,6 +97,12 @@ final class WebViewManager: ObservableObject {
                 tap.isEnabled = false
             }
         }
+        ZoomGuard.install(on: webView)
+    }
+
+    /// Re-capture the fit-scale baseline (after navigation settles).
+    static func captureZoomBaseline(_ webView: WKWebView) {
+        ZoomGuard.guard(for: webView)?.captureBaseline()
     }
 
     private var webViews: [UUID: WKWebView] = [:]
@@ -352,7 +391,7 @@ final class WebViewManager: ObservableObject {
         config.userContentController.addUserScript(WKUserScript(
             source: Self.viewportLockScript,
             injectionTime: .atDocumentStart,
-            forMainFrameOnly: true
+            forMainFrameOnly: false
         ))
         config.userContentController.addUserScript(WKUserScript(
             source: QuotaService.userScriptSource,
@@ -952,6 +991,7 @@ final class WebViewNavigationHandler: NSObject, WKNavigationDelegate, WKUIDelega
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         WebViewManager.lockZoom(webView)
+        WebViewManager.captureZoomBaseline(webView)
         webView.evaluateJavaScript(WebViewManager.viewportLockScript, completionHandler: nil)
         Task { @MainActor in
             WebViewManager.shared.navigationDidFinish(webView)
@@ -1127,7 +1167,7 @@ final class WebViewNavigationHandler: NSObject, WKNavigationDelegate, WKUIDelega
         configuration.userContentController.addUserScript(WKUserScript(
             source: WebViewManager.viewportLockScript,
             injectionTime: .atDocumentStart,
-            forMainFrameOnly: true
+            forMainFrameOnly: false
         ))
         let popup = WKWebView(frame: .zero, configuration: configuration)
         WebViewManager.lockZoom(popup)
@@ -2035,4 +2075,103 @@ enum AutoApproveScript {
   } catch (_) {}
 })();
 """#
+}
+
+
+/// Snaps the scroll view back to its fit-scale baseline whenever
+/// WebKit changes the zoom (input-focus auto-zoom in desktop
+/// content mode, where the viewport meta is ignored). Pinch and
+/// double-tap are disabled, so any zoom change is unwanted.
+/// Baseline is re-captured after each navigation and whenever the
+/// web view's width changes (rotation / resize), with a short
+/// grace window so WebKit's own fit-scale settling is not fought.
+final class ZoomGuard: NSObject {
+    private weak var scrollView: UIScrollView?
+    private weak var webView: WKWebView?
+    private var baseline: CGFloat?
+    private var baselineWidth: CGFloat = 0
+    private var graceUntil = Date.distantPast
+    private var resetting = false
+    private var observations: [NSKeyValueObservation] = []
+
+    private static var associationKey: UInt8 = 0
+
+    static func `guard`(for webView: WKWebView) -> ZoomGuard? {
+        objc_getAssociatedObject(webView, &associationKey) as? ZoomGuard
+    }
+
+    static func install(on webView: WKWebView) {
+        if let existing = `guard`(for: webView) {
+            existing.checkWidth()
+            return
+        }
+        let guardObj = ZoomGuard(webView: webView)
+        objc_setAssociatedObject(webView, &associationKey, guardObj,
+                                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    private init(webView: WKWebView) {
+        self.webView = webView
+        self.scrollView = webView.scrollView
+        super.init()
+        let scroll = webView.scrollView
+        observations.append(scroll.observe(\.zoomScale, options: [.new]) { [weak self] _, _ in
+            self?.zoomChanged()
+        })
+        observations.append(scroll.observe(\.minimumZoomScale, options: [.new]) { [weak self] _, _ in
+            self?.pinLimits()
+        })
+        observations.append(scroll.observe(\.maximumZoomScale, options: [.new]) { [weak self] _, _ in
+            self?.pinLimits()
+        })
+        observations.append(webView.observe(\.bounds, options: [.new]) { [weak self] _, _ in
+            self?.checkWidth()
+        })
+    }
+
+    /// Capture the current zoom as the fit baseline, after giving
+    /// WebKit a moment to settle the new page's fit scale.
+    func captureBaseline() {
+        graceUntil = Date().addingTimeInterval(0.6)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, let scroll = self.scrollView else { return }
+            self.baseline = scroll.zoomScale
+            self.baselineWidth = self.webView?.bounds.width ?? 0
+            self.pinLimits()
+        }
+    }
+
+    private func checkWidth() {
+        guard let webView, baseline != nil else { return }
+        let width = webView.bounds.width
+        if width > 0, abs(width - baselineWidth) > 1 {
+            // Rotation/resize: the fit scale legitimately changes.
+            baselineWidth = width
+            captureBaseline()
+        }
+    }
+
+    private func pinLimits() {
+        guard let scroll = scrollView, let baseline, !resetting,
+              Date() >= graceUntil else { return }
+        resetting = true
+        if scroll.minimumZoomScale != baseline {
+            scroll.minimumZoomScale = baseline
+        }
+        if scroll.maximumZoomScale != baseline {
+            scroll.maximumZoomScale = baseline
+        }
+        resetting = false
+    }
+
+    private func zoomChanged() {
+        guard let scroll = scrollView, let baseline, !resetting,
+              Date() >= graceUntil else { return }
+        let current = scroll.zoomScale
+        guard baseline > 0, abs(current - baseline) / baseline > 0.02 else { return }
+        resetting = true
+        scroll.setZoomScale(baseline, animated: false)
+        resetting = false
+        pinLimits()
+    }
 }

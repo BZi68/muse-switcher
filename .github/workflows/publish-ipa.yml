@@ -24,4 +24,4 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ios-2.1.1-bugfix2 dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 修复2：键盘/切换/缩放" --notes "修复：禁止页面缩放（双指/双击/点输入框自动放大全部锁死，键盘跳动主因）；账号切换改状态直驱，不再靠导航路径替换，点选立即切换。含上一版全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-bugfix2 dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release create ios-2.1.1-bugfix3 dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 修复3：点输入框放大" --notes "修复：点输入框仍放大。桌面模式下 viewport 被系统忽略，上一版锁缩放没生效；这版原生拦截缩放回弹+输入框字号按缩放比抬高，点输入框不再放大。含账号切换、全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-bugfix3 dist/* --clobber --repo "$GITHUB_REPOSITORY"
