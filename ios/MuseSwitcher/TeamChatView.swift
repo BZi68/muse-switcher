@@ -165,6 +165,13 @@ struct TeamRoomView: View {
             isPresented: $confirmClear, titleVisibility: .visible
         ) {
             Button(tr("Clear"), role: .destructive) {
+                if let group = groupStore.groups.first(where: { $0.id == groupID }) {
+                    for message in group.messages {
+                        for attachment in message.attachments {
+                            groupStore.removeAttachmentFile(groupID: groupID, attachment: attachment)
+                        }
+                    }
+                }
                 groupStore.mutateGroup(id: groupID) { $0.messages = [] }
                 engine.invalidateKnowledge(groupID: groupID)
                 replyToID = nil

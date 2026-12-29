@@ -232,6 +232,18 @@ final class GroupChatStore: ObservableObject {
                 (try? JSONDecoder().decode(StoredGroups.self, from: candidate)) != nil
             }), let decoded = try? JSONDecoder().decode(StoredGroups.self, from: data) {
                 groups = decoded.groups
+                // A batch interrupted by app kill/crash leaves messages
+                // in queued/sending/waiting forever (retry only allows
+                // terminal failures). Finalize them as cancelled.
+                var changed = false
+                for gi in groups.indices {
+                    for mi in groups[gi].messages.indices
+                    where !groups[gi].messages[mi].status.isTerminal {
+                        groups[gi].messages[mi].status = .cancelled
+                        changed = true
+                    }
+                }
+                if changed { save() }
             } else {
                 groups = []
             }

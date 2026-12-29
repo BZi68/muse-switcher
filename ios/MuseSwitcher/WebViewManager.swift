@@ -40,6 +40,7 @@ final class WebViewManager: ObservableObject {
     /// never be saved over a good mirror.
     private var readyAccountIDs: Set<UUID> = []
     private var saveTasks: [UUID: Task<Void, Never>] = [:]
+    private var cookieSaveGeneration: [UUID: Int] = [:]
     /// The login popup currently on screen, if any, and the account web
     /// view that opened it (always the account's own web view, never
     /// another popup — presentPopup resolves the chain). Published so
@@ -64,6 +65,7 @@ final class WebViewManager: ObservableObject {
     // Upstream-error reloads per account: (attempts, last attempt date).
     private var upstreamRetries: [UUID: (attempts: Int, last: Date)] = [:]
     private var upstreamAccountID: UUID?
+    private var upstreamRetryTasks: [UUID: Task<Void, Never>] = [:]
     @Published private(set) var downloadedFileURL: URL?
 
     func downloadDidStart(name: String) {
@@ -71,7 +73,8 @@ final class WebViewManager: ObservableObject {
         downloadMessage = "Downloading \(name)…"
     }
     func downloadDidProgress(name: String, fraction: Double) {
-        downloadMessage = "Downloading \(name)… \(Int(fraction * 100))%"
+        let pct = fraction.isFinite ? Int(min(1, max(0, fraction)) * 100) : 0
+        downloadMessage = "Downloading \(name)… \(pct)%"
     }
     /// A finished download is already in Documents (Files) — that copy
     /// is the fallback and is never removed here. Images/videos are
@@ -138,6 +141,7 @@ final class WebViewManager: ObservableObject {
     }
 
     func dismissUpstreamMessage() {
+        if let id = upstreamAccountID { upstreamRetryTasks[id]?.cancel() }
         upstreamMessage = nil
         upstreamAccountID = nil
     }
@@ -176,9 +180,12 @@ final class WebViewManager: ObservableObject {
             "Server Muse bermasalah (HTTP \(status)), mencoba lagi otomatis…",
             "Muse 服务器出错（HTTP \(status)），正在自动重试…")
         let delaySeconds: UInt64 = [3, 8, 20][attempts]
-        Task { [weak self] in
+        upstreamRetryTasks[accountID]?.cancel()
+        upstreamRetryTasks[accountID] = Task { [weak self] in
             try? await Task.sleep(nanoseconds: delaySeconds * 1_000_000_000)
-            guard let self, self.webViews[accountID] === webView else { return }
+            guard !Task.isCancelled, let self,
+                  self.webViews[accountID] === webView,
+                  self.upstreamAccountID == accountID else { return }
             webView.reload()
         }
     }
@@ -538,8 +545,18 @@ final class WebViewManager: ObservableObject {
             completion()
             return
         }
+        let generation = (cookieSaveGeneration[accountID] ?? 0) + 1
+        cookieSaveGeneration[accountID] = generation
         webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
             Task { @MainActor in
+                // Only the newest read may write the mirror: concurrent
+                // saves (popup close, debounce, background) can finish
+                // out of order and an older read would resurrect
+                // rotated-out session cookies.
+                guard self.cookieSaveGeneration[accountID] == generation else {
+                    completion()
+                    return
+                }
                 // Deleted or discarded while the read was in flight: drop
                 // the result instead of mirroring it. AccountStore
                 // .updateCookies already refuses unknown accounts, so
@@ -635,6 +652,12 @@ final class WebViewManager: ObservableObject {
         guard popupWebView === popup else { return }
         navigationHandler.forgetPopup(popup)
         popup.stopLoading()
+        // Unload the page: a merely-stopped popup retained by WebKit
+        // keeps its JS/timers alive and could window.open itself back
+        // or keep writing cookies into the account store.
+        popup.navigationDelegate = nil
+        popup.uiDelegate = nil
+        popup.load(URLRequest(url: URL(string: "about:blank")!))
         popupWebView = nil
         popupHost = nil
         let opener = popupOpener
@@ -671,6 +694,9 @@ final class WebViewManager: ObservableObject {
             return
         }
         guard let accountID = webViews.first(where: { $0.value === webView })?.key else { return }
+        upstreamRetryTasks[accountID]?.cancel()
+        upstreamRetryTasks[accountID] = nil
+        if upstreamAccountID == accountID { upstreamMessage = nil; upstreamAccountID = nil }
         if let account = accountStore?.accounts.first(where: { $0.id == accountID }),
            account.isLoggedIn {
             // A live session exists: sign-in is over, ordinary external
@@ -862,7 +888,8 @@ final class WebViewNavigationHandler: NSObject, WKNavigationDelegate, WKUIDelega
             || host == "facebook.com" || host.hasSuffix(".facebook.com")
             || host == "fb.com" || host.hasSuffix(".fb.com")
             || host == "instagram.com" || host.hasSuffix(".instagram.com")
-            || host.contains("google.com") || host.contains("apple.com")
+            || host == "google.com" || host.hasSuffix(".google.com")
+            || host == "apple.com" || host.hasSuffix(".apple.com")
     }
 
     /// Whether this web view is a login popup (as opposed to an
@@ -882,6 +909,27 @@ final class WebViewNavigationHandler: NSObject, WKNavigationDelegate, WKUIDelega
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Task { @MainActor in
             WebViewManager.shared.navigationDidFinish(webView)
+        }
+    }
+
+    /// WebContent process killed (memory pressure / long background):
+    /// without this the account page stays blank forever, even after
+    /// switching away and back. Reload once in place.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard !isPopup(webView) else { return }
+        webView.reload()
+    }
+
+    /// First load failed (offline, dead proxy): retry through the same
+    /// bounded upstream-error path instead of a silent white page.
+    /// Cancelled navigations (user tapped a link mid-load, popup
+    /// containment) are not failures.
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let nsError = error as NSError
+        guard nsError.code != NSURLErrorCancelled, !isPopup(webView),
+              Self.isMuseHost(webView.url?.host) || webView.url == nil else { return }
+        Task { @MainActor in
+            WebViewManager.shared.handleUpstreamHttpError(webView: webView, status: 0)
         }
     }
 

@@ -24,4 +24,4 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ios-2.1.1-keyboard-switch-fix dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 键盘跳动+账号切换修复" --notes "修复点输入框键盘弹起画面跳动（WebView 忽略键盘安全区，避免双重调整），修复顶部账号切换面板点账号没反应（选择延到面板关闭后执行）。含简体中文补全与启动屏修复。未签名 IPA，自签安装，覆盖旧版登录态保留。" || gh release upload ios-2.1.1-keyboard-switch-fix dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release create ios-2.1.1-bugfix dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 全面修复" --notes "修复：点输入框键盘跳动、账号切换面板点选没反应；全面排查修复登录域名子串匹配（钓鱼域名可留在App内）、群聊中断后消息永久卡住、JS求值无超时卡死、登录弹窗关闭后页面残留、后台回来白屏无恢复、5xx重试误刷新、cookie镜像旧读覆盖、额度百分比极端值崩溃、横幅重叠、代理改用户名配旧密码、导入多账号逐个拉起页面等。含简体中文补全与启动屏修复。未签名 IPA，自签安装，覆盖旧版登录态保留。" || gh release upload ios-2.1.1-bugfix dist/* --clobber --repo "$GITHUB_REPOSITORY"

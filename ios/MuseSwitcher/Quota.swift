@@ -647,6 +647,6 @@ private struct RawQuotaDetail: Decodable {
             value = Double(string.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "%"))))
         }
         guard let value, value.isFinite else { return nil }
-        return max(0, min(100, Int(value.rounded())))
+        return Int(min(100, max(0, value)).rounded())
     }
 }

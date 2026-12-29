@@ -25,6 +25,9 @@ struct ContentView: View {
     @State private var currentAccountID: UUID?
     @State private var showDownloadShare = false
     @AppStorage("keepAwakeForAutoApprove") private var keepAwake = false
+    /// Observed so overlay text re-renders when the language changes.
+    @AppStorage(Lang.preferenceKey) private var appLanguage = "auto"
+    @State private var watchRefreshTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
     /// Hidden watcher web views for auto-approve accounts (max 4 at a
     /// time, rotating every 60s when more accounts are ON), kept in
@@ -62,9 +65,9 @@ struct ContentView: View {
             applyKeepAwake()
             refreshWatchedAccounts()
         }
-        .onChange(of: store.accounts) { _, _ in refreshWatchedAccounts() }
-        .onChange(of: path) { _, _ in refreshWatchedAccounts() }
-        .task {
+        .onChange(of: store.accounts) { _, _ in scheduleWatchedRefresh() }
+        .onChange(of: path) { _, _ in scheduleWatchedRefresh() }
+        .task(id: scenePhase) {
             // Native watcher tick: JS timers in a hidden WKWebView can
             // be throttled, so scan + drain from here every 5s, and
             // rotate the watched batch every 60s when more than 4
@@ -87,7 +90,10 @@ struct ContentView: View {
             }
         }
         .onChange(of: keepAwake) { _, _ in applyKeepAwake() }
-        .onChange(of: scenePhase) { _, _ in applyKeepAwake() }
+        .onChange(of: scenePhase) { _, phase in
+            applyKeepAwake()
+            if phase == .active { refreshWatchedAccounts() }
+        }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
         }
@@ -141,62 +147,56 @@ struct ContentView: View {
                     .accessibilityLabel(tr("Keep-awake on, screen stays on for auto-approve"))
             }
         }
-        // Download banner: progress, then "Saved …" with a Share button
-        // (move the file to iCloud/Files), or the failure — a download
-        // is never silent. The file itself is in the app's Documents,
-        // visible in Files › On My iPhone › Muse Switcher.
+        // Download + upstream-error banners share ONE bottom overlay
+        // stack: as two separate overlays they sat at the exact same
+        // spot and the later one covered the earlier one's buttons.
         .overlay(alignment: .bottom) {
-            if let message = webViewManager.downloadMessage {
-                HStack(spacing: 12) {
-                    Text(message)
-                        .font(.footnote)
-                        .lineLimit(2)
-                    Spacer(minLength: 0)
-                    if webViewManager.downloadedFileURL != nil {
-                        Button(tr("Share")) { showDownloadShare = true }
+            VStack(spacing: 8) {
+                if let message = webViewManager.upstreamMessage {
+                    HStack(spacing: 12) {
+                        Text(message)
+                            .font(.footnote)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                        Button(tr("Reload")) { webViewManager.reloadUpstreamAccount() }
                             .font(.footnote.bold())
+                        Button {
+                            webViewManager.dismissUpstreamMessage()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .accessibilityLabel(tr("Dismiss"))
                     }
-                    Button {
-                        webViewManager.dismissDownloadMessage()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                    }
-                    .accessibilityLabel(tr("Dismiss"))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .shadow(radius: 8, y: 2)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-                .shadow(radius: 8, y: 2)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
-            }
-        }
-        // Upstream error banner: muse.ai answered with a plain-text
-        // 5xx body; the manager retries with backoff and explains here
-        // instead of leaving the raw error on a white page.
-        .overlay(alignment: .bottom) {
-            if let message = webViewManager.upstreamMessage {
-                HStack(spacing: 12) {
-                    Text(message)
-                        .font(.footnote)
-                        .lineLimit(2)
-                    Spacer(minLength: 0)
-                    Button(tr("Reload")) { webViewManager.reloadUpstreamAccount() }
-                        .font(.footnote.bold())
-                    Button {
-                        webViewManager.dismissUpstreamMessage()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
+                if let message = webViewManager.downloadMessage {
+                    HStack(spacing: 12) {
+                        Text(message)
+                            .font(.footnote)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                        if webViewManager.downloadedFileURL != nil {
+                            Button(tr("Share")) { showDownloadShare = true }
+                                .font(.footnote.bold())
+                        }
+                        Button {
+                            webViewManager.dismissDownloadMessage()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .accessibilityLabel(tr("Dismiss"))
                     }
-                    .accessibilityLabel(tr("Dismiss"))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .shadow(radius: 8, y: 2)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-                .shadow(radius: 8, y: 2)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
         }
         .sheet(isPresented: $showDownloadShare) {
             if let fileURL = webViewManager.downloadedFileURL {
@@ -227,6 +227,19 @@ struct ContentView: View {
     /// global Approvals panel the hidden watcher can open itself —
     /// and mounts the ones not on screen. Existing pages are never
     /// navigated or reloaded here.
+    /// Delayed watcher refresh: mounting the leaving account's web
+    /// view in the background layer during the navigation transition
+    /// reparents it out of the sliding-out page (blank page, size
+    /// jump). Wait for the transition to finish first.
+    private func scheduleWatchedRefresh() {
+        watchRefreshTask?.cancel()
+        watchRefreshTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard !Task.isCancelled else { return }
+            refreshWatchedAccounts()
+        }
+    }
+
     private func refreshWatchedAccounts() {
         let on = store.accounts.filter { $0.autoApprove }
         guard !on.isEmpty else {
@@ -257,7 +270,8 @@ struct ContentView: View {
     private func accountDestination(id: UUID) -> some View {
         if let account = store.account(id: id),
            currentAccountID == id,
-           let webView = currentWebView {
+           let webView = currentWebView,
+           WebViewManager.shared.existingWebView(for: id) === webView {
             // The id pins the screen to this account: switching accounts
             // rebuilds the SwiftUI wrapper so it shows the other account's
             // web view, while WebViewManager keeps owning the WKWebView

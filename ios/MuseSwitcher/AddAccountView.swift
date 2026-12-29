@@ -68,7 +68,7 @@ struct AddAccountView: View {
                     Button(tr("Cancel")) { dismiss() }
                 }
             }
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json, .plainText], allowsMultipleSelection: false) { result in
                 importFile(result: result)
             }
             .sheet(item: $activeTutorial) { tutorial in
@@ -321,10 +321,19 @@ struct AddAccountView: View {
             // A full backup first, otherwise treat the file as cookie text.
             let backup = CookieSync.importData(data, existing: store.accounts)
             if !backup.added.isEmpty || backup.skipped > 0 {
+                if backup.added.isEmpty {
+                    errorMessage = L("All \(backup.skipped) account(s) in this backup already exist; nothing was imported.", "", "备份中的 \(backup.skipped) 个账号都已存在，未导入任何账号。")
+                    showError = true
+                    return
+                }
+                // Add all, select only the first: selecting each in turn
+                // spun up every account's web view behind the sheet.
+                var firstID: UUID?
                 for account in backup.added {
                     let added = store.addAccount(name: account.name, email: account.email, cookies: account.cookies)
-                    store.selectAccount(id: added.id)
+                    if firstID == nil { firstID = added.id }
                 }
+                if let firstID { store.selectAccount(id: firstID) }
                 dismiss()
                 return
             }

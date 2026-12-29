@@ -1505,13 +1505,15 @@ final class GroupChatEngine: ObservableObject {
         let start = Date()
         while Date().timeIntervalSince(start) < 35 {
             if !isCurrent(context) { return false }
-            if let url = webView.url, url.host?.hasSuffix("muse.ai") == true {
+            if let url = webView.url, url.host == "muse.ai" || url.host?.hasSuffix(".muse.ai") == true {
                 if !webView.isLoading { return true }
                 if Date().timeIntervalSince(start) > 20 { return true }
             }
             guard await sleep(milliseconds: 250) else { return false }
         }
-        return webView.url != nil
+        // Never send into a non-muse.ai page (login IdP, external
+        // link): the prompt and attachments would go to that site.
+        return false
     }
 
     /// Installs the desktop rAF shim + fetch hook into the live page (both
@@ -1572,8 +1574,20 @@ final class GroupChatEngine: ObservableObject {
     }
 
     private func evaluateJSON<T: Decodable>(_ webView: WKWebView, _ js: String, as type: T.Type) async -> T? {
-        guard let raw = (try? await webView.evaluateJavaScript(js)) as? String,
-              let data = raw.data(using: .utf8) else { return nil }
+        // evaluateJavaScript has no timeout: a wedged page would hang
+        // the batch forever (cancel cannot interrupt it either). Race
+        // it against 15s; a late result is simply dropped.
+        let raw: String? = await withTaskGroup(of: String?.self) { group in
+            group.addTask { (try? await webView.evaluateJavaScript(js)) as? String }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard let raw, let data = raw.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode(T.self, from: data)
     }
 

@@ -390,7 +390,7 @@ struct DashboardView: View {
         struct Stored: Decodable {
             struct Group: Decodable {
                 struct Task: Decodable { var status: String }
-                var workflowMode: String
+                var workflowMode: String?
                 var tasks: [Task]?
             }
             var groups: [Group]
@@ -964,7 +964,16 @@ struct DashboardView: View {
     }
 
     private func exportBackup() {
-        guard let data = CookieSync.exportData(accounts: store.accounts) else { return }
+        guard !store.accounts.isEmpty else {
+            alertMessage = L("No accounts to export yet.", "", "还没有账号可导出。")
+            showAlert = true
+            return
+        }
+        guard let data = CookieSync.exportData(accounts: store.accounts) else {
+            alertMessage = tr("Could not write the backup file.")
+            showAlert = true
+            return
+        }
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         let fileName = "muse-switcher-cookies-\(formatter.string(from: Date())).json"
@@ -1720,6 +1729,14 @@ struct ProxySettingsView: View {
         }
         if !trimmedUsername.isEmpty && password.isEmpty && !hasSavedPassword {
             errorMessage = tr("You typed a username but no password. Fill in both, or clear both if your provider whitelists your IP.")
+            return nil
+        }
+        // Username changed but password left blank would pair the OLD
+        // saved password with the NEW username — auth then fails with
+        // no explanation. Require retyping it.
+        if !trimmedUsername.isEmpty && password.isEmpty && hasSavedPassword
+            && trimmedUsername != (account.proxy?.username ?? "") {
+            errorMessage = L("You changed the proxy username. Type its password too — the saved one belongs to the old username.", "", "代理用户名已改，请同时填写新密码——已保存的密码属于旧用户名。")
             return nil
         }
         return AccountProxySettings(

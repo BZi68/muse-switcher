@@ -170,6 +170,22 @@ struct PlainCookieBackup: Codable {
     var version: Int = 1
     var exportedAt: String
     var accounts: [PlainCookieBackupAccount]
+
+    init(app: String = "Muse Switcher", version: Int = 1, exportedAt: String, accounts: [PlainCookieBackupAccount]) {
+        self.app = app; self.version = version
+        self.exportedAt = exportedAt; self.accounts = accounts
+    }
+
+    // Synthesized Codable ignores property defaults, so a backup
+    // missing app/version/exportedAt (older build, hand-edited) failed
+    // to decode entirely. Decode those leniently; accounts is required.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        app = try c.decodeIfPresent(String.self, forKey: .app) ?? "Muse Switcher"
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        exportedAt = try c.decodeIfPresent(String.self, forKey: .exportedAt) ?? ""
+        accounts = try c.decode([PlainCookieBackupAccount].self, forKey: .accounts)
+    }
 }
 
 struct PlainCookieBackupAccount: Codable {
