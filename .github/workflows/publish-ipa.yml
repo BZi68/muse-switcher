@@ -20,6 +20,7 @@ jobs:
           APP="build/Build/Products/Release-iphoneos/MuseSwitcher.app"
           /usr/libexec/PlistBuddy -c 'Print :UILaunchScreen' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleLocalizations' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes' "$APP/Info.plist" | grep -q muse-switcher
           ls "$APP/zh-Hans.lproj/InfoPlist.strings" "$APP/en.lproj/InfoPlist.strings"
           rm -rf "$APP/_CodeSignature" "$APP/embedded.mobileprovision" Payload dist
           mkdir -p Payload dist
@@ -30,4 +31,4 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ios-2.1.1-notify-summary-zh dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 通知摘要 + 上传菜单汉化" --notes "本地通知带内容摘要：回复完成显示回复开头，批准卡显示卡片内容。加号上传菜单汉化：新增 zh-Hans 本地化，Photo Library / Take Photo or Video / Choose Files 跟随系统中文。含官方图标、流畅度优化、放大修复、账号切换、全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-notify-summary-zh dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release create ios-2.1.1-url-scheme dist/* --repo "$GITHUB_REPOSITORY" --title "iOS 2.1.1 通知点开跳转 App" --notes "注册 muse-switcher:// URL scheme，Bark 通知点开直接跳回 App。含通知摘要、上传菜单汉化、官方图标、流畅度优化、放大修复、账号切换、全面修复、简体中文补全与启动屏修复。未签名 IPA，自签覆盖安装，登录态保留。" || gh release upload ios-2.1.1-url-scheme dist/* --clobber --repo "$GITHUB_REPOSITORY"
