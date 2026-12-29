@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "Muse Switcher";
+"CFBundleName" = "Muse Switcher";
+"NSPhotoLibraryAddUsageDescription" = "Muse Switcher saves images and videos you download from chats to your photo library.";
+"NSPhotoLibraryUsageDescription" = "Muse Switcher lets you pick photos and videos from your photo library to send in chats.";
+"NSCameraUsageDescription" = "Muse Switcher lets you take photos and videos to send in chats.";
+"NSMicrophoneUsageDescription" = "Muse Switcher uses the microphone when you record video or voice messages in chats.";
