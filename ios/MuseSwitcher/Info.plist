@@ -4,6 +4,12 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+		<string>en</string>
+		<string>id</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Muse Switcher</string>
 	<key>CFBundleExecutable</key>
@@ -22,6 +28,12 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Muse Switcher saves images and videos you download from chats to your photo library.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Muse Switcher lets you pick photos and videos from your photo library to send in chats.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Muse Switcher lets you take photos and videos to send in chats.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Muse Switcher uses the microphone when you record video or voice messages in chats.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
