@@ -30,6 +30,7 @@ struct DashboardView: View {
     @State private var pendingAutoApprove: MuseAccount?
     @State private var showAutoApproveConfirmation = false
     @AppStorage("keepAwakeForAutoApprove") private var keepAwake = false
+    @AppStorage(LocalNotify.enabledKey) private var localNotifications = true
     @State private var accountSearch = ""
     @AppStorage(Lang.preferenceKey) private var appLanguage = "auto"
     @State private var showHelp = false
@@ -78,6 +79,8 @@ struct DashboardView: View {
                 backupSection
                     .padding(.horizontal, 16)
                 autoApproveSection
+                    .padding(.horizontal, 16)
+                notificationsSection
                     .padding(.horizontal, 16)
             }
             .padding(.top, 8)
@@ -829,6 +832,32 @@ struct DashboardView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .appCard()
+    }
+
+
+    // MARK: - Local notifications
+
+    private var notificationsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("Notifications", "", "通知"))
+                .font(.title3.weight(.bold))
+            Toggle(isOn: $localNotifications) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Local notifications", "", "本地通知"))
+                        .font(.subheadline.weight(.semibold))
+                    Text(L("While the app is open or just backgrounded, notify when a reply finishes or an approval card appears. iOS suspends the app in the background, so this is not server push and cannot fire after suspension.",
+                           "", "App 打开或刚切后台时，回复完成、批准卡出现会弹通知。iOS 后台会挂起 App，这不是服务器推送，挂起后不会再弹。"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .onChange(of: localNotifications) { _, on in
+                if on { LocalNotify.requestAuthorizationIfEnabled() }
             }
         }
         .padding(16)

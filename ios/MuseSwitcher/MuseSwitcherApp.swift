@@ -9,6 +9,7 @@ struct MuseSwitcherApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(store)
+                .task { LocalNotify.requestAuthorizationIfEnabled() }
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .background {
                         // Refresh the accounts.json cookie mirror before

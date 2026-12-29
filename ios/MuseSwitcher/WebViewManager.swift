@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Photos
 import UIKit
+import UserNotifications
 import WebKit
 import os
 
@@ -22,6 +23,131 @@ import os
 /// read, or one server cookie rotation that never got saved, and the next
 /// restore presented a dead session: "asked to log in again after a few
 /// hours", while the same token imported fresh worked fine.
+
+/// Local notifications (no server push: a sideloaded app has no APNs
+/// entitlement). While the app is in front or recently backgrounded
+/// (not yet suspended by iOS), an injected watcher script reports two
+/// events from the muse.ai page: an approval card appearing, and a
+/// reply finishing (the Stop button disappearing after generating).
+/// UNUserNotificationCenter then shows a normal iOS banner, also on
+/// the lock screen. Once iOS suspends the app nothing can detect
+/// anything — that limit was explained to the user.
+enum LocalNotify {
+    static let enabledKey = "localNotificationsEnabled"
+    static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+    }
+    static func requestAuthorizationIfEnabled() {
+        guard isEnabled else { return }
+        let center = UNUserNotificationCenter.current()
+        center.delegate = LocalNotifyDelegate.shared
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+    private static var lastSent: [String: Date] = [:]
+    @MainActor
+    static func post(accountID: UUID, accountName: String, type: String) {
+        guard isEnabled else { return }
+        let key = "\(accountID.uuidString)-\(type)"
+        let now = Date()
+        if let last = lastSent[key], now.timeIntervalSince(last) < 20 { return }
+        lastSent[key] = now
+        requestAuthorizationIfEnabled()
+        let content = UNMutableNotificationContent()
+        if type == "approval" {
+            content.title = L("Approval needed", "", "需要批准")
+            content.body = L("\(accountName): an approval card is waiting in Muse Switcher.",
+                             "", "\(accountName)：有批准卡等你处理。")
+        } else {
+            content.title = L("Reply finished", "", "回复完成")
+            content.body = L("\(accountName): Muse finished replying.",
+                             "", "\(accountName)：Muse 回复完成了。")
+        }
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "muse-\(key)-\(Int(now.timeIntervalSince1970))",
+            content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
+    }
+    /// Watcher injected into every account page (main frame, muse.ai
+    /// only). Approval: a visible exact Allow/Approve/允许/批准 button
+    /// while a Deny/Reject/拒绝 button also exists; fires once until
+    /// the card disappears. Done: a Stop/停止 control was present for
+    /// at least 3s and then gone for ~1.6s.
+    static let watcherScript = """
+    (function(){if(window.__museNotifyInstalled)return;
+    if(!/(^|\\.)muse\\.ai$/.test(location.hostname))return;
+    window.__museNotifyInstalled=true;
+    var approvalOn=false,genSince=0,genGoneSince=0;
+    function visible(el){if(!el)return false;var r=el.getBoundingClientRect();
+    if(r.width<2||r.height<2)return false;var st=getComputedStyle(el);
+    return st.display!=='none'&&st.visibility!=='hidden'&&st.opacity!=='0';}
+    function label(el){return ((el.getAttribute&&
+    (el.getAttribute('aria-label')||el.getAttribute('title')))||
+    el.innerText||el.textContent||'').trim();}
+    function send(type){try{window.webkit.messageHandlers.museNotify
+    .postMessage({type:type});}catch(e){}}
+    function tick(){
+    var btns=Array.prototype.slice.call(
+    document.querySelectorAll('button,[role="button"]')).filter(visible);
+    var labels=btns.map(label);
+    var hasAllow=labels.some(function(t){
+    return t==='Allow'||t==='Approve'||t==='允许'||t==='批准';});
+    var hasDeny=labels.some(function(t){
+    return t==='Deny'||t==='Reject'||t==='拒绝'||t==='Always allow';});
+    var approval=hasAllow&&hasDeny;
+    if(approval&&!approvalOn)send('approval');
+    approvalOn=approval;
+    var generating=btns.some(function(b){var t=label(b);
+    return /^(stop|停止)/i.test(t)||
+    /stop generating|停止生成/i.test(t);})||
+    !!document.querySelector('[data-testid*="stop" i]');
+    var now=Date.now();
+    if(generating){if(!genSince)genSince=now;genGoneSince=0;}
+    else if(genSince){
+    if(!genGoneSince)genGoneSince=now;
+    if(now-genGoneSince>1600){
+    if(genGoneSince-genSince>3000)send('done');
+    genSince=0;genGoneSince=0;}}
+    }
+    setInterval(function(){try{tick();}catch(e){}},800);})();
+    """
+}
+
+final class LocalNotifyDelegate: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = LocalNotifyDelegate()
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+}
+
+/// Bridges watcher-script messages to LocalNotify for one account.
+/// The user content controller retains this handler; it only holds the
+/// account id and a weak manager, so no retain cycle.
+final class LocalNotifyMessageHandler: NSObject, WKScriptMessageHandler {
+    private let accountID: UUID
+    weak var manager: WebViewManager?
+    init(accountID: UUID, manager: WebViewManager) {
+        self.accountID = accountID
+        self.manager = manager
+    }
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        guard message.name == "museNotify",
+              let body = message.body as? [String: Any],
+              let type = body["type"] as? String,
+              type == "approval" || type == "done" else { return }
+        Task { @MainActor in
+            let name = self.manager?.accountName(for: self.accountID) ?? "Muse"
+            LocalNotify.post(accountID: self.accountID, accountName: name, type: type)
+        }
+    }
+}
+
 @MainActor
 final class WebViewManager: ObservableObject {
     static let shared = WebViewManager()
@@ -367,6 +493,10 @@ final class WebViewManager: ObservableObject {
     ///   would be lost on the next launch while analytics cookies made the
     ///   store look "non-empty". Expired mirror cookies are never seeded.
     /// Either way the first load happens only after seeding completes.
+    func accountName(for accountID: UUID) -> String? {
+        accountStore?.accounts.first(where: { $0.id == accountID })?.name
+    }
+
     func webView(for account: MuseAccount) -> WKWebView {
         if let existing = webViews[account.id] {
             Self.lockZoom(existing)
@@ -405,6 +535,14 @@ final class WebViewManager: ObservableObject {
         // baked-in value can never outlive a toggle.
         config.userContentController.addUserScript(WKUserScript(
             source: AutoApproveScript.source(enabled: account.autoApprove, full: account.autoApproveFull),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        config.userContentController.add(
+            LocalNotifyMessageHandler(accountID: account.id, manager: self),
+            name: "museNotify")
+        config.userContentController.addUserScript(WKUserScript(
+            source: LocalNotify.watcherScript,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
