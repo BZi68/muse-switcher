@@ -45,22 +45,35 @@ enum LocalNotify {
     }
     private static var lastSent: [String: Date] = [:]
     @MainActor
-    static func post(accountID: UUID, accountName: String, type: String) {
+    static func post(accountID: UUID, accountName: String, type: String,
+                     summary: String = "") {
         guard isEnabled else { return }
         let key = "\(accountID.uuidString)-\(type)"
         let now = Date()
         if let last = lastSent[key], now.timeIntervalSince(last) < 20 { return }
         lastSent[key] = now
         requestAuthorizationIfEnabled()
+        // The watcher sends a short excerpt (the reply's opening, or
+        // what the approval card is asking) so the banner itself says
+        // something useful instead of just "finished".
+        let excerpt = summary
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }.joined(separator: " ")
         let content = UNMutableNotificationContent()
         if type == "approval" {
-            content.title = L("Approval needed", "", "需要批准")
-            content.body = L("\(accountName): an approval card is waiting in Muse Switcher.",
-                             "", "\(accountName)：有批准卡等你处理。")
+            content.title = L("Approval needed · \(accountName)", "",
+                              "需要批准 · \(accountName)")
+            content.body = excerpt.isEmpty
+                ? L("An approval card is waiting. Tap to review it.", "",
+                    "有批准卡等你处理，点开看看。")
+                : excerpt
         } else {
-            content.title = L("Reply finished", "", "回复完成")
-            content.body = L("\(accountName): Muse finished replying.",
-                             "", "\(accountName)：Muse 回复完成了。")
+            content.title = L("\(accountName) replied", "",
+                              "\(accountName) 回复完成")
+            content.body = excerpt.isEmpty
+                ? L("The reply is ready. Tap to read it.", "",
+                    "回复好了，点开看看。")
+                : excerpt
         }
         content.sound = .default
         let request = UNNotificationRequest(
@@ -84,18 +97,51 @@ enum LocalNotify {
     function label(el){return ((el.getAttribute&&
     (el.getAttribute('aria-label')||el.getAttribute('title')))||
     el.innerText||el.textContent||'').trim();}
-    function send(type){try{window.webkit.messageHandlers.museNotify
-    .postMessage({type:type});}catch(e){}}
+    function send(type,summary){try{window.webkit.messageHandlers.museNotify
+    .postMessage({type:type,summary:(summary||'').slice(0,160)});}catch(e){}}
+    function clean(t){return (t||'').replace(/\\s+/g,' ').trim();}
+    function replySummary(){
+    var sels=['[data-message-author-role="assistant"]','[data-role="assistant"]',
+    '[data-testid*="assistant" i]','article','[class*="markdown" i]',
+    '[class*="prose" i]'];
+    for(var i=0;i<sels.length;i++){
+    var nodes=Array.prototype.slice.call(document.querySelectorAll(sels[i]))
+    .filter(visible);
+    // Leaf-most match only: drop wrappers that contain another match.
+    nodes=nodes.filter(function(el){return !nodes.some(function(o){
+    return o!==el&&el.contains(o);});});
+    for(var j=nodes.length-1;j>=0;j--){
+    var t=clean(nodes[j].innerText);
+    if(t.length>=2)return t;}}
+    var main=document.querySelector('main,[role="main"]')||document.body;
+    var ps=Array.prototype.slice.call(main.querySelectorAll('p,li,pre'))
+    .filter(visible);
+    for(var k=ps.length-1;k>=0;k--){var pt=clean(ps[k].innerText);
+    if(pt.length>=2)return pt;}
+    return '';}
+    function approvalSummary(allowBtn){
+    var el=allowBtn,best='';
+    for(var i=0;i<7&&el;i++){
+    var t=clean(el.innerText);
+    if(t.length>=10&&t.length<=800)best=t;
+    if(t.length>800)break;
+    el=el.parentElement;}
+    // Strip the button labels themselves off the card text.
+    best=best.replace(/\\b(Allow|Approve|Always allow|Deny|Reject)\\b/g,' ')
+    .replace(/(允许|批准|拒绝|始终允许)/g,' ');
+    return clean(best);}
     function tick(){
     var btns=Array.prototype.slice.call(
     document.querySelectorAll('button,[role="button"]')).filter(visible);
     var labels=btns.map(label);
-    var hasAllow=labels.some(function(t){
-    return t==='Allow'||t==='Approve'||t==='允许'||t==='批准';});
+    var allowBtn=null;
+    btns.forEach(function(b){var t=label(b);
+    if(!allowBtn&&(t==='Allow'||t==='Approve'||t==='允许'||t==='批准'))
+    allowBtn=b;});
     var hasDeny=labels.some(function(t){
     return t==='Deny'||t==='Reject'||t==='拒绝'||t==='Always allow';});
-    var approval=hasAllow&&hasDeny;
-    if(approval&&!approvalOn)send('approval');
+    var approval=!!allowBtn&&hasDeny;
+    if(approval&&!approvalOn)send('approval',approvalSummary(allowBtn));
     approvalOn=approval;
     var generating=btns.some(function(b){var t=label(b);
     return /^(stop|停止)/i.test(t)||
@@ -106,7 +152,7 @@ enum LocalNotify {
     else if(genSince){
     if(!genGoneSince)genGoneSince=now;
     if(now-genGoneSince>1600){
-    if(genGoneSince-genSince>3000)send('done');
+    if(genGoneSince-genSince>3000)send('done',replySummary());
     genSince=0;genGoneSince=0;}}
     }
     setInterval(function(){try{tick();}catch(e){}},800);})();
@@ -141,9 +187,11 @@ final class LocalNotifyMessageHandler: NSObject, WKScriptMessageHandler {
               let body = message.body as? [String: Any],
               let type = body["type"] as? String,
               type == "approval" || type == "done" else { return }
+        let summary = (body["summary"] as? String) ?? ""
         Task { @MainActor in
             let name = self.manager?.accountName(for: self.accountID) ?? "Muse"
-            LocalNotify.post(accountID: self.accountID, accountName: name, type: type)
+            LocalNotify.post(accountID: self.accountID, accountName: name,
+                             type: type, summary: summary)
         }
     }
 }
