@@ -335,6 +335,12 @@ struct AccountScreenView: View {
     @EnvironmentObject private var store: AccountStore
     @ObservedObject private var quota = QuotaService.shared
     @State private var showSwitcher = false
+    /// Selection picked in the switcher sheet, applied only after the
+    /// sheet has fully dismissed. Changing the navigation path while
+    /// the sheet (presented from this destination) is still dismissing
+    /// gets swallowed by SwiftUI: the sheet closed but the account
+    /// never switched.
+    @State private var pendingSelection: SidebarSelection?
     @State private var showAutoApproveConfirmation = false
 
     private var autoApproveOn: Bool {
@@ -347,6 +353,13 @@ struct AccountScreenView: View {
 
     var body: some View {
         MuseWebView(webView: webView)
+            // WKWebView already insets its scroll view for the keyboard
+            // and scrolls the focused field into view. If SwiftUI also
+            // shrinks the web view's frame for the keyboard safe area,
+            // the desktop page relayouts at the smaller height AND gets
+            // scrolled — the double adjustment made the page jump and
+            // stutter every time the composer was tapped.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             .navigationTitle(account.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -404,8 +417,21 @@ struct AccountScreenView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showSwitcher) {
-                AccountSwitcherView(currentAccountID: account.id)
+            .sheet(isPresented: $showSwitcher, onDismiss: {
+                guard let pending = pendingSelection else { return }
+                pendingSelection = nil
+                switch pending {
+                case .dashboard:
+                    store.selectDashboard()
+                case .account(let id):
+                    if id != account.id {
+                        store.selectAccount(id: id)
+                    }
+                }
+            }) {
+                AccountSwitcherView(currentAccountID: account.id) { selection in
+                    pendingSelection = selection
+                }
             }
             .confirmationDialog(L("Auto-approve for \(account.name)?", "", "为 \(account.name) 开启自动批准？"), isPresented: $showAutoApproveConfirmation, titleVisibility: .visible) {
                 Button(tr("Filtered — danger cards stay manual")) {
@@ -496,6 +522,7 @@ struct PopupWebView: View {
     var body: some View {
         NavigationStack {
             MuseWebView(webView: popup)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
                 .navigationTitle(webViewManager.popupHost ?? tr("Sign in"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -517,6 +544,9 @@ struct PopupWebView: View {
 /// never spins up web views for accounts that are not already live.
 struct AccountSwitcherView: View {
     let currentAccountID: UUID
+    /// Reports the picked destination; the presenter applies it in the
+    /// sheet's onDismiss (see pendingSelection in AccountScreenView).
+    var onSelect: (SidebarSelection) -> Void = { _ in }
 
     @EnvironmentObject private var store: AccountStore
     @ObservedObject private var quota = QuotaService.shared
@@ -527,8 +557,8 @@ struct AccountSwitcherView: View {
             List {
                 Section {
                     Button {
+                        onSelect(.dashboard)
                         dismiss()
-                        store.selectDashboard()
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "square.grid.2x2.fill")
@@ -576,10 +606,10 @@ struct AccountSwitcherView: View {
     private func accountRow(_ account: MuseAccount) -> some View {
         let isCurrent = account.id == currentAccountID
         return Button {
-            dismiss()
             if !isCurrent {
-                store.selectAccount(id: account.id)
+                onSelect(.account(account.id))
             }
+            dismiss()
         } label: {
             HStack(spacing: 12) {
                 AccountAvatar(account: account, size: 40)
